@@ -129,9 +129,14 @@ function RemindersPage() {
                   </div>
                 )}
               </div>
-              <Button size="icon" variant="ghost" onClick={() => remove(r.id)}>
-                <Trash2 className="h-4 w-4" />
-              </Button>
+              <div className="flex gap-1">
+                <Button size="icon" variant="ghost" onClick={() => downloadIcs(r)} title="Export to calendar (.ics)">
+                  <Download className="h-4 w-4" />
+                </Button>
+                <Button size="icon" variant="ghost" onClick={() => remove(r.id)}>
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
             </div>
           ))}
         </div>
