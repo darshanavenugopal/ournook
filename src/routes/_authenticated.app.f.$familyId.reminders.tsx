@@ -57,6 +57,43 @@ function RemindersPage() {
     qc.invalidateQueries({ queryKey: ["reminders", familyId] });
   };
 
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const toIcsDate = (d: Date) =>
+    `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}Z`;
+  const escapeIcs = (s: string) =>
+    s.replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;");
+
+  const downloadIcs = (r: Reminder) => {
+    const now = new Date();
+    const start = r.due_at ? new Date(r.due_at) : now;
+    const end = new Date(start.getTime() + 60 * 60 * 1000);
+    const lines = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//Our Nook//Reminders//EN",
+      "CALSCALE:GREGORIAN",
+      "METHOD:PUBLISH",
+      "BEGIN:VEVENT",
+      `UID:${r.id}@ournook`,
+      `DTSTAMP:${toIcsDate(now)}`,
+      `DTSTART:${toIcsDate(start)}`,
+      `DTEND:${toIcsDate(end)}`,
+      `SUMMARY:${escapeIcs(r.title)}`,
+      ...(r.notes ? [`DESCRIPTION:${escapeIcs(r.notes)}`] : []),
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ];
+    const blob = new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${r.title.replace(/[^a-z0-9]+/gi, "_") || "reminder"}.ics`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex justify-end">
