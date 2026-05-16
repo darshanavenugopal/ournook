@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter,
 } from "@/components/ui/dialog";
-import { Plus, Trash2, Bell } from "lucide-react";
+import { Plus, Trash2, Bell, Download } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/app/f/$familyId/reminders")({
@@ -57,6 +57,43 @@ function RemindersPage() {
     qc.invalidateQueries({ queryKey: ["reminders", familyId] });
   };
 
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const toIcsDate = (d: Date) =>
+    `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}Z`;
+  const escapeIcs = (s: string) =>
+    s.replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;");
+
+  const downloadIcs = (r: Reminder) => {
+    const now = new Date();
+    const start = r.due_at ? new Date(r.due_at) : now;
+    const end = new Date(start.getTime() + 60 * 60 * 1000);
+    const lines = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//Our Nook//Reminders//EN",
+      "CALSCALE:GREGORIAN",
+      "METHOD:PUBLISH",
+      "BEGIN:VEVENT",
+      `UID:${r.id}@ournook`,
+      `DTSTAMP:${toIcsDate(now)}`,
+      `DTSTART:${toIcsDate(start)}`,
+      `DTEND:${toIcsDate(end)}`,
+      `SUMMARY:${escapeIcs(r.title)}`,
+      ...(r.notes ? [`DESCRIPTION:${escapeIcs(r.notes)}`] : []),
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ];
+    const blob = new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${r.title.replace(/[^a-z0-9]+/gi, "_") || "reminder"}.ics`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex justify-end">
@@ -92,16 +129,21 @@ function RemindersPage() {
                   </div>
                 )}
               </div>
-              <Button size="icon" variant="ghost" onClick={() => remove(r.id)}>
-                <Trash2 className="h-4 w-4" />
-              </Button>
+              <div className="flex gap-1">
+                <Button size="icon" variant="ghost" onClick={() => downloadIcs(r)} title="Export to calendar (.ics)">
+                  <Download className="h-4 w-4" />
+                </Button>
+                <Button size="icon" variant="ghost" onClick={() => remove(r.id)}>
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
             </div>
           ))}
         </div>
       )}
 
       <p className="text-xs text-muted-foreground text-center">
-        Google &amp; Apple calendar sync is on the roadmap.
+        Tap the download icon to add any reminder to Google, Apple, or Outlook calendars via .ics.
       </p>
     </div>
   );

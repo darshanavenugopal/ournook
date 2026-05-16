@@ -106,7 +106,7 @@ function FamilyPicker() {
     <div className="min-h-screen bg-background">
       <header className="border-b border-border">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-6 py-4">
-          <div className="text-lg font-semibold">Hearth</div>
+          <div className="text-lg font-semibold">Our Nook</div>
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <span className="hidden sm:inline">{user?.email}</span>
             <Button variant="ghost" size="sm" onClick={logout}>
