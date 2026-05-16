@@ -17,23 +17,23 @@ export type Database = {
       expense_splits: {
         Row: {
           expense_id: string
-          family_id: string
           id: string
           percentage: number
+          unit_id: string
           user_id: string
         }
         Insert: {
           expense_id: string
-          family_id: string
           id?: string
           percentage: number
+          unit_id: string
           user_id: string
         }
         Update: {
           expense_id?: string
-          family_id?: string
           id?: string
           percentage?: number
+          unit_id?: string
           user_id?: string
         }
         Relationships: [
@@ -46,9 +46,9 @@ export type Database = {
           },
           {
             foreignKeyName: "expense_splits_family_id_fkey"
-            columns: ["family_id"]
+            columns: ["unit_id"]
             isOneToOne: false
-            referencedRelation: "families"
+            referencedRelation: "units"
             referencedColumns: ["id"]
           },
         ]
@@ -59,125 +59,37 @@ export type Database = {
           created_at: string
           created_by: string
           description: string
-          family_id: string
           id: string
           paid_by: string
           status: string
+          unit_id: string
         }
         Insert: {
           amount: number
           created_at?: string
           created_by: string
           description: string
-          family_id: string
           id?: string
           paid_by: string
           status?: string
+          unit_id: string
         }
         Update: {
           amount?: number
           created_at?: string
           created_by?: string
           description?: string
-          family_id?: string
           id?: string
           paid_by?: string
           status?: string
+          unit_id?: string
         }
         Relationships: [
           {
             foreignKeyName: "expenses_family_id_fkey"
-            columns: ["family_id"]
+            columns: ["unit_id"]
             isOneToOne: false
-            referencedRelation: "families"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      families: {
-        Row: {
-          created_at: string
-          created_by: string
-          id: string
-          name: string
-        }
-        Insert: {
-          created_at?: string
-          created_by: string
-          id?: string
-          name: string
-        }
-        Update: {
-          created_at?: string
-          created_by?: string
-          id?: string
-          name?: string
-        }
-        Relationships: []
-      }
-      family_invites: {
-        Row: {
-          created_at: string
-          email: string
-          family_id: string
-          id: string
-          invited_by: string
-          status: string
-        }
-        Insert: {
-          created_at?: string
-          email: string
-          family_id: string
-          id?: string
-          invited_by: string
-          status?: string
-        }
-        Update: {
-          created_at?: string
-          email?: string
-          family_id?: string
-          id?: string
-          invited_by?: string
-          status?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "family_invites_family_id_fkey"
-            columns: ["family_id"]
-            isOneToOne: false
-            referencedRelation: "families"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      family_members: {
-        Row: {
-          family_id: string
-          id: string
-          joined_at: string
-          role: Database["public"]["Enums"]["family_role"]
-          user_id: string
-        }
-        Insert: {
-          family_id: string
-          id?: string
-          joined_at?: string
-          role?: Database["public"]["Enums"]["family_role"]
-          user_id: string
-        }
-        Update: {
-          family_id?: string
-          id?: string
-          joined_at?: string
-          role?: Database["public"]["Enums"]["family_role"]
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "family_members_family_id_fkey"
-            columns: ["family_id"]
-            isOneToOne: false
-            referencedRelation: "families"
+            referencedRelation: "units"
             referencedColumns: ["id"]
           },
         ]
@@ -188,34 +100,34 @@ export type Database = {
           content: string
           created_at: string
           created_by: string
-          family_id: string
           id: string
           list_id: string
+          unit_id: string
         }
         Insert: {
           checked?: boolean
           content: string
           created_at?: string
           created_by: string
-          family_id: string
           id?: string
           list_id: string
+          unit_id: string
         }
         Update: {
           checked?: boolean
           content?: string
           created_at?: string
           created_by?: string
-          family_id?: string
           id?: string
           list_id?: string
+          unit_id?: string
         }
         Relationships: [
           {
             foreignKeyName: "list_items_family_id_fkey"
-            columns: ["family_id"]
+            columns: ["unit_id"]
             isOneToOne: false
-            referencedRelation: "families"
+            referencedRelation: "units"
             referencedColumns: ["id"]
           },
           {
@@ -231,30 +143,30 @@ export type Database = {
         Row: {
           created_at: string
           created_by: string
-          family_id: string
           id: string
           title: string
+          unit_id: string
         }
         Insert: {
           created_at?: string
           created_by: string
-          family_id: string
           id?: string
           title: string
+          unit_id: string
         }
         Update: {
           created_at?: string
           created_by?: string
-          family_id?: string
           id?: string
           title?: string
+          unit_id?: string
         }
         Relationships: [
           {
             foreignKeyName: "lists_family_id_fkey"
-            columns: ["family_id"]
+            columns: ["unit_id"]
             isOneToOne: false
-            referencedRelation: "families"
+            referencedRelation: "units"
             referencedColumns: ["id"]
           },
         ]
@@ -285,49 +197,137 @@ export type Database = {
           created_at: string
           created_by: string
           due_at: string | null
-          family_id: string
           id: string
           notes: string | null
           title: string
+          unit_id: string
         }
         Insert: {
           created_at?: string
           created_by: string
           due_at?: string | null
-          family_id: string
           id?: string
           notes?: string | null
           title: string
+          unit_id: string
         }
         Update: {
           created_at?: string
           created_by?: string
           due_at?: string | null
-          family_id?: string
           id?: string
           notes?: string | null
           title?: string
+          unit_id?: string
         }
         Relationships: [
           {
             foreignKeyName: "reminders_family_id_fkey"
-            columns: ["family_id"]
+            columns: ["unit_id"]
             isOneToOne: false
-            referencedRelation: "families"
+            referencedRelation: "units"
             referencedColumns: ["id"]
           },
         ]
+      }
+      unit_invites: {
+        Row: {
+          created_at: string
+          email: string
+          id: string
+          invited_by: string
+          status: string
+          unit_id: string
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          id?: string
+          invited_by: string
+          status?: string
+          unit_id: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          id?: string
+          invited_by?: string
+          status?: string
+          unit_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "family_invites_family_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      unit_members: {
+        Row: {
+          id: string
+          joined_at: string
+          role: Database["public"]["Enums"]["unit_role"]
+          unit_id: string
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          joined_at?: string
+          role?: Database["public"]["Enums"]["unit_role"]
+          unit_id: string
+          user_id: string
+        }
+        Update: {
+          id?: string
+          joined_at?: string
+          role?: Database["public"]["Enums"]["unit_role"]
+          unit_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "family_members_family_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      units: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          name: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          id?: string
+          name: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          name?: string
+        }
+        Relationships: []
       }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      is_family_member: { Args: { _family_id: string }; Returns: boolean }
-      is_family_owner: { Args: { _family_id: string }; Returns: boolean }
+      is_unit_member: { Args: { _unit_id: string }; Returns: boolean }
+      is_unit_owner: { Args: { _unit_id: string }; Returns: boolean }
     }
     Enums: {
-      family_role: "owner" | "member"
+      unit_role: "owner" | "member"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -455,7 +455,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      family_role: ["owner", "member"],
+      unit_role: ["owner", "member"],
     },
   },
 } as const

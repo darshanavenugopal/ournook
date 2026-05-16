@@ -12,14 +12,14 @@ import {
 import { Plus, Trash2, Bell, Download } from "lucide-react";
 import { toast } from "sonner";
 
-export const Route = createFileRoute("/_authenticated/app/f/$familyId/reminders")({
+export const Route = createFileRoute("/_authenticated/app/u/$unitId/reminders")({
   component: RemindersPage,
 });
 
 type Reminder = { id: string; title: string; notes: string | null; due_at: string | null; created_at: string };
 
 function RemindersPage() {
-  const { familyId } = useParams({ from: "/_authenticated/app/f/$familyId/reminders" });
+  const { unitId } = useParams({ from: "/_authenticated/app/u/$unitId/reminders" });
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
@@ -27,10 +27,10 @@ function RemindersPage() {
   const [dueAt, setDueAt] = useState("");
 
   const { data: reminders = [] } = useQuery({
-    queryKey: ["reminders", familyId],
+    queryKey: ["reminders", unitId],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("reminders").select("*").eq("family_id", familyId)
+        .from("reminders").select("*").eq("unit_id", unitId)
         .order("due_at", { ascending: true, nullsFirst: false });
       if (error) throw error;
       return data as Reminder[];
@@ -42,19 +42,19 @@ function RemindersPage() {
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) return;
     const { error } = await supabase.from("reminders").insert({
-      family_id: familyId, title: title.trim(),
+      unit_id: unitId, title: title.trim(),
       notes: notes.trim() || null,
       due_at: dueAt ? new Date(dueAt).toISOString() : null,
       created_by: u.user.id,
     });
     if (error) return toast.error(error.message);
     setTitle(""); setNotes(""); setDueAt(""); setOpen(false);
-    qc.invalidateQueries({ queryKey: ["reminders", familyId] });
+    qc.invalidateQueries({ queryKey: ["reminders", unitId] });
   };
 
   const remove = async (id: string) => {
     await supabase.from("reminders").delete().eq("id", id);
-    qc.invalidateQueries({ queryKey: ["reminders", familyId] });
+    qc.invalidateQueries({ queryKey: ["reminders", unitId] });
   };
 
   const pad = (n: number) => String(n).padStart(2, "0");

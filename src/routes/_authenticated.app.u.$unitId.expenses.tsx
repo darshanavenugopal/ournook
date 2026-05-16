@@ -14,7 +14,7 @@ import {
 import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
-export const Route = createFileRoute("/_authenticated/app/f/$familyId/expenses")({
+export const Route = createFileRoute("/_authenticated/app/u/$unitId/expenses")({
   component: ExpensesPage,
 });
 
@@ -27,35 +27,34 @@ type Expense = {
 };
 
 function ExpensesPage() {
-  const { familyId } = useParams({ from: "/_authenticated/app/f/$familyId/expenses" });
+  const { unitId } = useParams({ from: "/_authenticated/app/u/$unitId/expenses" });
   const qc = useQueryClient();
 
   const { data: members = [] } = useQuery({
-    queryKey: ["members", familyId],
+    queryKey: ["members", unitId],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("family_members")
+        .from("unit_members")
         .select("user_id, profiles(id, display_name, email)")
-        .eq("family_id", familyId);
+        .eq("unit_id", unitId);
       if (error) throw error;
       return data as unknown as Member[];
     },
   });
 
   const { data: expenses = [] } = useQuery({
-    queryKey: ["expenses", familyId],
+    queryKey: ["expenses", unitId],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("expenses")
         .select("id, description, amount, paid_by, status, created_at, expense_splits(user_id, percentage)")
-        .eq("family_id", familyId)
+        .eq("unit_id", unitId)
         .order("created_at", { ascending: false });
       if (error) throw error;
       return data as unknown as Expense[];
     },
   });
 
-  // Balances: for each member, net = (amount they paid) - sum over expenses of (amount * their_split / 100)
   const balances = useMemo(() => {
     const map: Record<string, number> = {};
     for (const m of members) map[m.user_id] = 0;
@@ -76,12 +75,12 @@ function ExpensesPage() {
 
   const settle = async (id: string) => {
     await supabase.from("expenses").update({ status: "settled" }).eq("id", id);
-    qc.invalidateQueries({ queryKey: ["expenses", familyId] });
+    qc.invalidateQueries({ queryKey: ["expenses", unitId] });
   };
   const remove = async (id: string) => {
     if (!confirm("Delete this expense?")) return;
     await supabase.from("expenses").delete().eq("id", id);
-    qc.invalidateQueries({ queryKey: ["expenses", familyId] });
+    qc.invalidateQueries({ queryKey: ["expenses", unitId] });
   };
 
   return (
@@ -102,12 +101,12 @@ function ExpensesPage() {
           })}
         </div>
         <p className="mt-3 text-xs text-muted-foreground">
-          Positive = the family owes you. Negative = you owe the family.
+          Positive = the unit owes you. Negative = you owe the unit.
         </p>
       </div>
 
       <div className="flex justify-end">
-        <AddExpenseDialog familyId={familyId} members={members} />
+        <AddExpenseDialog unitId={unitId} members={members} />
       </div>
 
       {expenses.length === 0 ? (
@@ -145,7 +144,7 @@ function ExpensesPage() {
   );
 }
 
-function AddExpenseDialog({ familyId, members }: { familyId: string; members: Member[] }) {
+function AddExpenseDialog({ unitId, members }: { unitId: string; members: Member[] }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [description, setDescription] = useState("");
@@ -170,20 +169,20 @@ function AddExpenseDialog({ familyId, members }: { familyId: string; members: Me
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) return;
     const { data: exp, error } = await supabase.from("expenses").insert({
-      family_id: familyId, description: description.trim(), amount: Number(amount),
+      unit_id: unitId, description: description.trim(), amount: Number(amount),
       paid_by: paidBy, created_by: u.user.id,
     }).select().single();
     if (error) return toast.error(error.message);
     const rows = Object.entries(splits)
       .filter(([, v]) => Number(v) > 0)
       .map(([uid, pct]) => ({
-        expense_id: exp.id, family_id: familyId, user_id: uid, percentage: Number(pct),
+        expense_id: exp.id, unit_id: unitId, user_id: uid, percentage: Number(pct),
       }));
     const { error: sErr } = await supabase.from("expense_splits").insert(rows);
     if (sErr) return toast.error(sErr.message);
     setOpen(false);
     setDescription(""); setAmount(""); setSplits({});
-    qc.invalidateQueries({ queryKey: ["expenses", familyId] });
+    qc.invalidateQueries({ queryKey: ["expenses", unitId] });
   };
 
   return (

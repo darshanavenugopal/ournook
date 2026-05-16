@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -11,11 +11,11 @@ import { toast } from "sonner";
 import { Plus, Users, LogOut, Mail } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/app/")({
-  component: FamilyPicker,
+  component: UnitPicker,
 });
 
-type Family = { id: string; name: string; created_at: string };
-type Invite = { id: string; family_id: string; email: string; families: { name: string } | null };
+type Unit = { id: string; name: string; created_at: string };
+type Invite = { id: string; unit_id: string; email: string; units: { name: string } | null };
 
 function useUser() {
   const [user, setUser] = useState<{ id: string; email: string } | null>(null);
@@ -27,24 +27,24 @@ function useUser() {
   return user;
 }
 
-function FamilyPicker() {
+function UnitPicker() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const user = useUser();
 
-  const { data: families = [], isLoading } = useQuery({
-    queryKey: ["my-families"],
+  const { data: units = [], isLoading } = useQuery({
+    queryKey: ["my-units"],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("family_members")
-        .select("family:families(id, name, created_at)")
+        .from("unit_members")
+        .select("unit:units(id, name, created_at)")
         .order("joined_at", { ascending: true });
       if (error) throw error;
       return (data ?? [])
-        .map((r: { family: Family | Family[] | null }) =>
-          Array.isArray(r.family) ? r.family[0] : r.family,
+        .map((r: { unit: Unit | Unit[] | null }) =>
+          Array.isArray(r.unit) ? r.unit[0] : r.unit,
         )
-        .filter(Boolean) as Family[];
+        .filter(Boolean) as Unit[];
     },
   });
 
@@ -53,8 +53,8 @@ function FamilyPicker() {
     enabled: !!user,
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("family_invites")
-        .select("id, family_id, email, families(name)")
+        .from("unit_invites")
+        .select("id, unit_id, email, units(name)")
         .eq("status", "pending");
       if (error) throw error;
       return data as unknown as Invite[];
@@ -64,11 +64,11 @@ function FamilyPicker() {
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState("");
 
-  const createFamily = async () => {
+  const createUnit = async () => {
     if (!user || !newName.trim()) return;
     setCreating(true);
-    const { data: fam, error } = await supabase
-      .from("families")
+    const { data: unit, error } = await supabase
+      .from("units")
       .insert({ name: newName.trim(), created_by: user.id })
       .select()
       .single();
@@ -77,24 +77,24 @@ function FamilyPicker() {
       return toast.error(error.message);
     }
     const { error: mErr } = await supabase
-      .from("family_members")
-      .insert({ family_id: fam.id, user_id: user.id, role: "owner" });
+      .from("unit_members")
+      .insert({ unit_id: unit.id, user_id: user.id, role: "owner" });
     setCreating(false);
     if (mErr) return toast.error(mErr.message);
     setNewName("");
-    qc.invalidateQueries({ queryKey: ["my-families"] });
-    navigate({ to: "/app/f/$familyId", params: { familyId: fam.id } });
+    qc.invalidateQueries({ queryKey: ["my-units"] });
+    navigate({ to: "/app/u/$unitId", params: { unitId: unit.id } });
   };
 
   const acceptInvite = async (inv: Invite) => {
     if (!user) return;
     const { error } = await supabase
-      .from("family_members")
-      .insert({ family_id: inv.family_id, user_id: user.id, role: "member" });
+      .from("unit_members")
+      .insert({ unit_id: inv.unit_id, user_id: user.id, role: "member" });
     if (error) return toast.error(error.message);
-    await supabase.from("family_invites").update({ status: "accepted" }).eq("id", inv.id);
+    await supabase.from("unit_invites").update({ status: "accepted" }).eq("id", inv.id);
     qc.invalidateQueries();
-    toast.success(`Joined ${inv.families?.name ?? "family"}`);
+    toast.success(`Joined ${inv.units?.name ?? "unit"}`);
   };
 
   const logout = async () => {
@@ -125,7 +125,7 @@ function FamilyPicker() {
                 <div key={inv.id} className="flex items-center justify-between rounded-lg border border-border bg-card p-4">
                   <div className="flex items-center gap-3">
                     <Mail className="h-4 w-4 text-muted-foreground" />
-                    <span>You're invited to <strong>{inv.families?.name ?? "a family"}</strong></span>
+                    <span>You're invited to <strong>{inv.units?.name ?? "a unit"}</strong></span>
                   </div>
                   <Button size="sm" onClick={() => acceptInvite(inv)}>Accept</Button>
                 </div>
@@ -135,21 +135,21 @@ function FamilyPicker() {
         )}
 
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-xl font-semibold">Your families</h2>
+          <h2 className="text-xl font-semibold">Your units</h2>
           <Dialog>
             <DialogTrigger asChild>
-              <Button size="sm"><Plus className="h-4 w-4" /> New family</Button>
+              <Button size="sm"><Plus className="h-4 w-4" /> New unit</Button>
             </DialogTrigger>
             <DialogContent>
-              <DialogHeader><DialogTitle>Create a new family</DialogTitle></DialogHeader>
+              <DialogHeader><DialogTitle>Create a new unit</DialogTitle></DialogHeader>
               <Input
-                placeholder="e.g. The Sharmas"
+                placeholder="e.g. The Sharmas, Apt 4B, Roomies"
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && createFamily()}
+                onKeyDown={(e) => e.key === "Enter" && createUnit()}
               />
               <DialogFooter>
-                <Button onClick={createFamily} disabled={creating || !newName.trim()}>
+                <Button onClick={createUnit} disabled={creating || !newName.trim()}>
                   Create
                 </Button>
               </DialogFooter>
@@ -159,23 +159,23 @@ function FamilyPicker() {
 
         {isLoading ? (
           <p className="text-muted-foreground">Loading…</p>
-        ) : families.length === 0 ? (
+        ) : units.length === 0 ? (
           <div className="rounded-lg border border-dashed border-border p-12 text-center">
             <Users className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
-            <p className="text-muted-foreground">No families yet. Create one to get started.</p>
+            <p className="text-muted-foreground">No units yet. Create one to get started.</p>
           </div>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">
-            {families.map((f) => (
+            {units.map((u) => (
               <Link
-                key={f.id}
-                to="/app/f/$familyId"
-                params={{ familyId: f.id }}
+                key={u.id}
+                to="/app/u/$unitId"
+                params={{ unitId: u.id }}
                 className="rounded-lg border border-border bg-card p-5 transition hover:border-primary/50"
               >
-                <h3 className="font-medium">{f.name}</h3>
+                <h3 className="font-medium">{u.name}</h3>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Since {new Date(f.created_at).toLocaleDateString()}
+                  Since {new Date(u.created_at).toLocaleDateString()}
                 </p>
               </Link>
             ))}
@@ -185,6 +185,3 @@ function FamilyPicker() {
     </div>
   );
 }
-
-// silence unused import warnings in tree-shaking edge cases
-void useMemo;

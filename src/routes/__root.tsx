@@ -64,11 +64,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Our Nook — Shared family lists, expenses & reminders" },
+      { title: "Our Nook — Shared lists, expenses & reminders for your unit" },
       {
         name: "description",
         content:
-          "Our Nook is a private space for your family to share lists, split expenses, and keep track of reminders together.",
+          "Our Nook is a private space for your unit — family, partners, or roommates — to share lists, split expenses, and keep track of reminders together.",
       },
     ],
     links: [{ rel: "stylesheet", href: appCss }],

@@ -23,11 +23,11 @@ function Landing() {
       </header>
       <main className="mx-auto max-w-3xl px-6 py-24 text-center">
         <h1 className="text-5xl font-semibold tracking-tight text-foreground">
-          One quiet place for your family.
+          One quiet place for your people.
         </h1>
         <p className="mt-6 text-lg text-muted-foreground">
           Shared lists that sync in real time. A fair expense ledger. Reminders
-          everyone can see. Private to your family — never shared with anyone else.
+          everyone can see. Private to your unit — never shared with anyone else.
         </p>
         <div className="mt-10 flex justify-center gap-3">
           <Link to="/login">

@@ -8,7 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Plus, Trash2, ChevronRight, ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 
-export const Route = createFileRoute("/_authenticated/app/f/$familyId/lists")({
+export const Route = createFileRoute("/_authenticated/app/u/$unitId/lists")({
   component: ListsPage,
 });
 
@@ -16,39 +16,38 @@ type List = { id: string; title: string; created_at: string };
 type Item = { id: string; list_id: string; content: string; checked: boolean; created_at: string };
 
 function ListsPage() {
-  const { familyId } = useParams({ from: "/_authenticated/app/f/$familyId/lists" });
+  const { unitId } = useParams({ from: "/_authenticated/app/u/$unitId/lists" });
   const qc = useQueryClient();
   const [newListTitle, setNewListTitle] = useState("");
 
   const { data: lists = [] } = useQuery({
-    queryKey: ["lists", familyId],
+    queryKey: ["lists", unitId],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("lists").select("*").eq("family_id", familyId)
+        .from("lists").select("*").eq("unit_id", unitId)
         .order("created_at", { ascending: true });
       if (error) throw error;
       return data as List[];
     },
   });
 
-  // Realtime: invalidate on any change to lists or items for this family
   useEffect(() => {
     const ch = supabase
-      .channel(`family:${familyId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "list_items", filter: `family_id=eq.${familyId}` },
+      .channel(`unit:${unitId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "list_items", filter: `unit_id=eq.${unitId}` },
         () => qc.invalidateQueries({ queryKey: ["list-items"] }))
-      .on("postgres_changes", { event: "*", schema: "public", table: "lists", filter: `family_id=eq.${familyId}` },
-        () => qc.invalidateQueries({ queryKey: ["lists", familyId] }))
+      .on("postgres_changes", { event: "*", schema: "public", table: "lists", filter: `unit_id=eq.${unitId}` },
+        () => qc.invalidateQueries({ queryKey: ["lists", unitId] }))
       .subscribe();
     return () => { supabase.removeChannel(ch); };
-  }, [familyId, qc]);
+  }, [unitId, qc]);
 
   const createList = async () => {
     if (!newListTitle.trim()) return;
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) return;
     const { error } = await supabase.from("lists").insert({
-      family_id: familyId, title: newListTitle.trim(), created_by: u.user.id,
+      unit_id: unitId, title: newListTitle.trim(), created_by: u.user.id,
     });
     if (error) return toast.error(error.message);
     setNewListTitle("");
@@ -72,14 +71,14 @@ function ListsPage() {
         <p className="text-center text-muted-foreground py-12">No lists yet. Create one above.</p>
       ) : (
         <div className="space-y-3">
-          {lists.map((list) => <ListCard key={list.id} list={list} familyId={familyId} />)}
+          {lists.map((list) => <ListCard key={list.id} list={list} unitId={unitId} />)}
         </div>
       )}
     </div>
   );
 }
 
-function ListCard({ list, familyId }: { list: List; familyId: string }) {
+function ListCard({ list, unitId }: { list: List; unitId: string }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(true);
   const [newItem, setNewItem] = useState("");
@@ -102,7 +101,7 @@ function ListCard({ list, familyId }: { list: List; familyId: string }) {
     const content = newItem.trim();
     setNewItem("");
     const { error } = await supabase.from("list_items").insert({
-      list_id: list.id, family_id: familyId, content, created_by: u.user.id,
+      list_id: list.id, unit_id: unitId, content, created_by: u.user.id,
     });
     if (error) toast.error(error.message);
   };
