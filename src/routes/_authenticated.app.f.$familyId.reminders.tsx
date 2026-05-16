@@ -143,7 +143,7 @@ function RemindersPage() {
       )}
 
       <p className="text-xs text-muted-foreground text-center">
-        Google &amp; Apple calendar sync is on the roadmap.
+        Tap the download icon to add any reminder to Google, Apple, or Outlook calendars via .ics.
       </p>
     </div>
   );
