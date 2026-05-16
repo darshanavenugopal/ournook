@@ -16,6 +16,7 @@ import { Route as AuthenticatedAppIndexRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedAppFFamilyIdRouteImport } from './routes/_authenticated.app.f.$familyId'
 import { Route as AuthenticatedAppFFamilyIdIndexRouteImport } from './routes/_authenticated.app.f.$familyId.index'
 import { Route as AuthenticatedAppFFamilyIdRemindersRouteImport } from './routes/_authenticated.app.f.$familyId.reminders'
+import { Route as AuthenticatedAppFFamilyIdMembersRouteImport } from './routes/_authenticated.app.f.$familyId.members'
 import { Route as AuthenticatedAppFFamilyIdListsRouteImport } from './routes/_authenticated.app.f.$familyId.lists'
 import { Route as AuthenticatedAppFFamilyIdExpensesRouteImport } from './routes/_authenticated.app.f.$familyId.expenses'
 
@@ -56,6 +57,12 @@ const AuthenticatedAppFFamilyIdRemindersRoute =
     path: '/reminders',
     getParentRoute: () => AuthenticatedAppFFamilyIdRoute,
   } as any)
+const AuthenticatedAppFFamilyIdMembersRoute =
+  AuthenticatedAppFFamilyIdMembersRouteImport.update({
+    id: '/members',
+    path: '/members',
+    getParentRoute: () => AuthenticatedAppFFamilyIdRoute,
+  } as any)
 const AuthenticatedAppFFamilyIdListsRoute =
   AuthenticatedAppFFamilyIdListsRouteImport.update({
     id: '/lists',
@@ -76,6 +83,7 @@ export interface FileRoutesByFullPath {
   '/app/f/$familyId': typeof AuthenticatedAppFFamilyIdRouteWithChildren
   '/app/f/$familyId/expenses': typeof AuthenticatedAppFFamilyIdExpensesRoute
   '/app/f/$familyId/lists': typeof AuthenticatedAppFFamilyIdListsRoute
+  '/app/f/$familyId/members': typeof AuthenticatedAppFFamilyIdMembersRoute
   '/app/f/$familyId/reminders': typeof AuthenticatedAppFFamilyIdRemindersRoute
   '/app/f/$familyId/': typeof AuthenticatedAppFFamilyIdIndexRoute
 }
@@ -85,6 +93,7 @@ export interface FileRoutesByTo {
   '/app': typeof AuthenticatedAppIndexRoute
   '/app/f/$familyId/expenses': typeof AuthenticatedAppFFamilyIdExpensesRoute
   '/app/f/$familyId/lists': typeof AuthenticatedAppFFamilyIdListsRoute
+  '/app/f/$familyId/members': typeof AuthenticatedAppFFamilyIdMembersRoute
   '/app/f/$familyId/reminders': typeof AuthenticatedAppFFamilyIdRemindersRoute
   '/app/f/$familyId': typeof AuthenticatedAppFFamilyIdIndexRoute
 }
@@ -97,6 +106,7 @@ export interface FileRoutesById {
   '/_authenticated/app/f/$familyId': typeof AuthenticatedAppFFamilyIdRouteWithChildren
   '/_authenticated/app/f/$familyId/expenses': typeof AuthenticatedAppFFamilyIdExpensesRoute
   '/_authenticated/app/f/$familyId/lists': typeof AuthenticatedAppFFamilyIdListsRoute
+  '/_authenticated/app/f/$familyId/members': typeof AuthenticatedAppFFamilyIdMembersRoute
   '/_authenticated/app/f/$familyId/reminders': typeof AuthenticatedAppFFamilyIdRemindersRoute
   '/_authenticated/app/f/$familyId/': typeof AuthenticatedAppFFamilyIdIndexRoute
 }
@@ -109,6 +119,7 @@ export interface FileRouteTypes {
     | '/app/f/$familyId'
     | '/app/f/$familyId/expenses'
     | '/app/f/$familyId/lists'
+    | '/app/f/$familyId/members'
     | '/app/f/$familyId/reminders'
     | '/app/f/$familyId/'
   fileRoutesByTo: FileRoutesByTo
@@ -118,6 +129,7 @@ export interface FileRouteTypes {
     | '/app'
     | '/app/f/$familyId/expenses'
     | '/app/f/$familyId/lists'
+    | '/app/f/$familyId/members'
     | '/app/f/$familyId/reminders'
     | '/app/f/$familyId'
   id:
@@ -129,6 +141,7 @@ export interface FileRouteTypes {
     | '/_authenticated/app/f/$familyId'
     | '/_authenticated/app/f/$familyId/expenses'
     | '/_authenticated/app/f/$familyId/lists'
+    | '/_authenticated/app/f/$familyId/members'
     | '/_authenticated/app/f/$familyId/reminders'
     | '/_authenticated/app/f/$familyId/'
   fileRoutesById: FileRoutesById
@@ -190,6 +203,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppFFamilyIdRemindersRouteImport
       parentRoute: typeof AuthenticatedAppFFamilyIdRoute
     }
+    '/_authenticated/app/f/$familyId/members': {
+      id: '/_authenticated/app/f/$familyId/members'
+      path: '/members'
+      fullPath: '/app/f/$familyId/members'
+      preLoaderRoute: typeof AuthenticatedAppFFamilyIdMembersRouteImport
+      parentRoute: typeof AuthenticatedAppFFamilyIdRoute
+    }
     '/_authenticated/app/f/$familyId/lists': {
       id: '/_authenticated/app/f/$familyId/lists'
       path: '/lists'
@@ -210,6 +230,7 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedAppFFamilyIdRouteChildren {
   AuthenticatedAppFFamilyIdExpensesRoute: typeof AuthenticatedAppFFamilyIdExpensesRoute
   AuthenticatedAppFFamilyIdListsRoute: typeof AuthenticatedAppFFamilyIdListsRoute
+  AuthenticatedAppFFamilyIdMembersRoute: typeof AuthenticatedAppFFamilyIdMembersRoute
   AuthenticatedAppFFamilyIdRemindersRoute: typeof AuthenticatedAppFFamilyIdRemindersRoute
   AuthenticatedAppFFamilyIdIndexRoute: typeof AuthenticatedAppFFamilyIdIndexRoute
 }
@@ -219,6 +240,8 @@ const AuthenticatedAppFFamilyIdRouteChildren: AuthenticatedAppFFamilyIdRouteChil
     AuthenticatedAppFFamilyIdExpensesRoute:
       AuthenticatedAppFFamilyIdExpensesRoute,
     AuthenticatedAppFFamilyIdListsRoute: AuthenticatedAppFFamilyIdListsRoute,
+    AuthenticatedAppFFamilyIdMembersRoute:
+      AuthenticatedAppFFamilyIdMembersRoute,
     AuthenticatedAppFFamilyIdRemindersRoute:
       AuthenticatedAppFFamilyIdRemindersRoute,
     AuthenticatedAppFFamilyIdIndexRoute: AuthenticatedAppFFamilyIdIndexRoute,
