@@ -12,7 +12,7 @@ import {
 import { Mail, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
 
-export const Route = createFileRoute("/_authenticated/app/f/$familyId/members")({
+export const Route = createFileRoute("/_authenticated/app/u/$unitId/members")({
   component: MembersPage,
 });
 
@@ -23,33 +23,33 @@ type Member = {
 type Invite = { id: string; email: string; status: string; created_at: string };
 
 function MembersPage() {
-  const { familyId } = useParams({ from: "/_authenticated/app/f/$familyId/members" });
+  const { unitId } = useParams({ from: "/_authenticated/app/u/$unitId/members" });
   const qc = useQueryClient();
   const [me, setMe] = useState<string | null>(null);
   useEffect(() => { supabase.auth.getUser().then(({ data }) => setMe(data.user?.id ?? null)); }, []);
 
   const { data: members = [] } = useQuery({
-    queryKey: ["members-detail", familyId],
+    queryKey: ["members-detail", unitId],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("family_members")
+        .from("unit_members")
         .select("user_id, role, profiles(display_name, email)")
-        .eq("family_id", familyId);
+        .eq("unit_id", unitId);
       if (error) throw error;
       return data as unknown as Member[];
     },
   });
 
   const { data: invites = [] } = useQuery({
-    queryKey: ["invites", familyId],
+    queryKey: ["invites", unitId],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("family_invites")
+        .from("unit_invites")
         .select("id, email, status, created_at")
-        .eq("family_id", familyId)
+        .eq("unit_id", unitId)
         .eq("status", "pending");
       if (error) throw error;
-      return data as Invite[];
+      return data as unknown as Invite[];
     },
   });
 
@@ -61,27 +61,27 @@ function MembersPage() {
 
   const invite = async () => {
     if (!email.trim() || !me) return;
-    const { error } = await supabase.from("family_invites").insert({
-      family_id: familyId, email: email.trim().toLowerCase(), invited_by: me,
+    const { error } = await supabase.from("unit_invites").insert({
+      unit_id: unitId, email: email.trim().toLowerCase(), invited_by: me,
     });
     if (error) return toast.error(error.message);
     toast.success(`Invited ${email}. They'll see the invite when they sign in.`);
     setEmail(""); setOpen(false);
-    qc.invalidateQueries({ queryKey: ["invites", familyId] });
+    qc.invalidateQueries({ queryKey: ["invites", unitId] });
   };
 
   const revoke = async (id: string) => {
-    await supabase.from("family_invites").update({ status: "revoked" }).eq("id", id);
-    qc.invalidateQueries({ queryKey: ["invites", familyId] });
+    await supabase.from("unit_invites").update({ status: "revoked" }).eq("id", id);
+    qc.invalidateQueries({ queryKey: ["invites", unitId] });
   };
 
   const removeMember = async (userId: string) => {
-    if (!confirm("Remove this member from the family?")) return;
+    if (!confirm("Remove this member from the unit?")) return;
     const { error } = await supabase
-      .from("family_members").delete()
-      .eq("family_id", familyId).eq("user_id", userId);
+      .from("unit_members").delete()
+      .eq("unit_id", unitId).eq("user_id", userId);
     if (error) return toast.error(error.message);
-    qc.invalidateQueries({ queryKey: ["members-detail", familyId] });
+    qc.invalidateQueries({ queryKey: ["members-detail", unitId] });
   };
 
   return (

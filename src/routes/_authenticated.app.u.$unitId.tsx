@@ -4,27 +4,27 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, LogOut } from "lucide-react";
 
-export const Route = createFileRoute("/_authenticated/app/f/$familyId")({
-  component: FamilyLayout,
+export const Route = createFileRoute("/_authenticated/app/u/$unitId")({
+  component: UnitLayout,
 });
 
 const TABS = [
-  { to: "/app/f/$familyId/lists", label: "Lists" },
-  { to: "/app/f/$familyId/expenses", label: "Expenses" },
-  { to: "/app/f/$familyId/reminders", label: "Reminders" },
-  { to: "/app/f/$familyId/members", label: "Members" },
+  { to: "/app/u/$unitId/lists", label: "Lists" },
+  { to: "/app/u/$unitId/expenses", label: "Expenses" },
+  { to: "/app/u/$unitId/reminders", label: "Reminders" },
+  { to: "/app/u/$unitId/members", label: "Members" },
 ] as const;
 
-function FamilyLayout() {
-  const { familyId } = useParams({ from: "/_authenticated/app/f/$familyId" });
+function UnitLayout() {
+  const { unitId } = useParams({ from: "/_authenticated/app/u/$unitId" });
   const location = useLocation();
   const navigate = useNavigate();
 
-  const { data: family } = useQuery({
-    queryKey: ["family", familyId],
+  const { data: unit } = useQuery({
+    queryKey: ["unit", unitId],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("families").select("id, name").eq("id", familyId).single();
+        .from("units").select("id, name").eq("id", unitId).single();
       if (error) throw error;
       return data;
     },
@@ -43,7 +43,7 @@ function FamilyLayout() {
             <Link to="/app">
               <Button variant="ghost" size="sm"><ArrowLeft className="h-4 w-4" /></Button>
             </Link>
-            <div className="text-lg font-semibold">{family?.name ?? "…"}</div>
+            <div className="text-lg font-semibold">{unit?.name ?? "…"}</div>
           </div>
           <Button variant="ghost" size="sm" onClick={logout}>
             <LogOut className="h-4 w-4" />
@@ -52,13 +52,13 @@ function FamilyLayout() {
         <nav className="mx-auto flex max-w-4xl gap-1 overflow-x-auto px-4">
           {TABS.map((t) => {
             const active = location.pathname.startsWith(
-              t.to.replace("$familyId", familyId),
+              t.to.replace("$unitId", unitId),
             );
             return (
               <Link
                 key={t.to}
                 to={t.to}
-                params={{ familyId }}
+                params={{ unitId }}
                 className={`border-b-2 px-4 py-2 text-sm font-medium transition ${
                   active
                     ? "border-primary text-foreground"
