@@ -1,0 +1,246 @@
+import { useMemo, useState } from "react";
+import { createFileRoute, useParams } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter,
+} from "@/components/ui/dialog";
+import { Plus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+
+export const Route = createFileRoute("/_authenticated/app/f/$familyId/expenses")({
+  component: ExpensesPage,
+});
+
+type Member = { user_id: string; profiles: { id: string; display_name: string | null; email: string } | null };
+type Split = { user_id: string; percentage: number };
+type Expense = {
+  id: string; description: string; amount: number; paid_by: string;
+  status: string; created_at: string;
+  expense_splits: Split[];
+};
+
+function ExpensesPage() {
+  const { familyId } = useParams({ from: "/_authenticated/app/f/$familyId/expenses" });
+  const qc = useQueryClient();
+
+  const { data: members = [] } = useQuery({
+    queryKey: ["members", familyId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("family_members")
+        .select("user_id, profiles(id, display_name, email)")
+        .eq("family_id", familyId);
+      if (error) throw error;
+      return data as unknown as Member[];
+    },
+  });
+
+  const { data: expenses = [] } = useQuery({
+    queryKey: ["expenses", familyId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("expenses")
+        .select("id, description, amount, paid_by, status, created_at, expense_splits(user_id, percentage)")
+        .eq("family_id", familyId)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data as unknown as Expense[];
+    },
+  });
+
+  // Balances: for each member, net = (amount they paid) - sum over expenses of (amount * their_split / 100)
+  const balances = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const m of members) map[m.user_id] = 0;
+    for (const e of expenses) {
+      if (e.status === "settled") continue;
+      map[e.paid_by] = (map[e.paid_by] ?? 0) + Number(e.amount);
+      for (const s of e.expense_splits) {
+        map[s.user_id] = (map[s.user_id] ?? 0) - Number(e.amount) * Number(s.percentage) / 100;
+      }
+    }
+    return map;
+  }, [expenses, members]);
+
+  const nameOf = (uid: string) =>
+    members.find((m) => m.user_id === uid)?.profiles?.display_name
+    ?? members.find((m) => m.user_id === uid)?.profiles?.email
+    ?? "Someone";
+
+  const settle = async (id: string) => {
+    await supabase.from("expenses").update({ status: "settled" }).eq("id", id);
+    qc.invalidateQueries({ queryKey: ["expenses", familyId] });
+  };
+  const remove = async (id: string) => {
+    if (!confirm("Delete this expense?")) return;
+    await supabase.from("expenses").delete().eq("id", id);
+    qc.invalidateQueries({ queryKey: ["expenses", familyId] });
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="rounded-lg border border-border bg-card p-5">
+        <h2 className="mb-3 text-sm font-medium text-muted-foreground">Balances (open)</h2>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {members.map((m) => {
+            const bal = balances[m.user_id] ?? 0;
+            return (
+              <div key={m.user_id} className="flex items-center justify-between rounded-md bg-background px-3 py-2">
+                <span>{m.profiles?.display_name ?? m.profiles?.email}</span>
+                <span className={`font-mono text-sm ${bal > 0.005 ? "text-emerald-600" : bal < -0.005 ? "text-rose-600" : "text-muted-foreground"}`}>
+                  {bal >= 0 ? "+" : ""}{bal.toFixed(2)}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+        <p className="mt-3 text-xs text-muted-foreground">
+          Positive = the family owes you. Negative = you owe the family.
+        </p>
+      </div>
+
+      <div className="flex justify-end">
+        <AddExpenseDialog familyId={familyId} members={members} />
+      </div>
+
+      {expenses.length === 0 ? (
+        <p className="text-center text-muted-foreground py-12">No expenses yet.</p>
+      ) : (
+        <div className="space-y-2">
+          {expenses.map((e) => (
+            <div key={e.id} className={`rounded-lg border border-border bg-card p-4 ${e.status === "settled" ? "opacity-60" : ""}`}>
+              <div className="flex items-start justify-between">
+                <div>
+                  <div className="font-medium">{e.description}</div>
+                  <div className="text-sm text-muted-foreground">
+                    Paid by {nameOf(e.paid_by)} · {new Date(e.created_at).toLocaleDateString()}
+                    {e.status === "settled" && " · settled"}
+                  </div>
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    Split: {e.expense_splits.map((s) => `${nameOf(s.user_id)} ${s.percentage}%`).join(" · ")}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono">{Number(e.amount).toFixed(2)}</span>
+                  {e.status === "open" && (
+                    <Button size="sm" variant="outline" onClick={() => settle(e.id)}>Settle</Button>
+                  )}
+                  <Button size="icon" variant="ghost" onClick={() => remove(e.id)}>
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AddExpenseDialog({ familyId, members }: { familyId: string; members: Member[] }) {
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [description, setDescription] = useState("");
+  const [amount, setAmount] = useState("");
+  const [paidBy, setPaidBy] = useState<string>("");
+  const [splits, setSplits] = useState<Record<string, string>>({});
+
+  const initialize = () => {
+    if (members.length === 0) return;
+    const equal = (100 / members.length).toFixed(2);
+    const obj: Record<string, string> = {};
+    members.forEach((m) => (obj[m.user_id] = equal));
+    setSplits(obj);
+    setPaidBy(members[0].user_id);
+  };
+
+  const total = Object.values(splits).reduce((a, b) => a + (Number(b) || 0), 0);
+
+  const submit = async () => {
+    if (!description.trim() || !amount || !paidBy) return;
+    if (Math.abs(total - 100) > 0.5) return toast.error("Splits must add up to 100%.");
+    const { data: u } = await supabase.auth.getUser();
+    if (!u.user) return;
+    const { data: exp, error } = await supabase.from("expenses").insert({
+      family_id: familyId, description: description.trim(), amount: Number(amount),
+      paid_by: paidBy, created_by: u.user.id,
+    }).select().single();
+    if (error) return toast.error(error.message);
+    const rows = Object.entries(splits)
+      .filter(([, v]) => Number(v) > 0)
+      .map(([uid, pct]) => ({
+        expense_id: exp.id, family_id: familyId, user_id: uid, percentage: Number(pct),
+      }));
+    const { error: sErr } = await supabase.from("expense_splits").insert(rows);
+    if (sErr) return toast.error(sErr.message);
+    setOpen(false);
+    setDescription(""); setAmount(""); setSplits({});
+    qc.invalidateQueries({ queryKey: ["expenses", familyId] });
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (o) initialize(); }}>
+      <DialogTrigger asChild>
+        <Button><Plus className="h-4 w-4" /> Add expense</Button>
+      </DialogTrigger>
+      <DialogContent className="max-w-md">
+        <DialogHeader><DialogTitle>New expense</DialogTitle></DialogHeader>
+        <div className="space-y-3">
+          <div className="space-y-1.5">
+            <Label>Description</Label>
+            <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Groceries" />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label>Amount</Label>
+              <Input type="number" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Paid by</Label>
+              <Select value={paidBy} onValueChange={setPaidBy}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {members.map((m) => (
+                    <SelectItem key={m.user_id} value={m.user_id}>
+                      {m.profiles?.display_name ?? m.profiles?.email}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <Label>Split (%)</Label>
+              <Button type="button" variant="ghost" size="sm" onClick={initialize}>Equalize</Button>
+            </div>
+            {members.map((m) => (
+              <div key={m.user_id} className="flex items-center gap-2">
+                <span className="flex-1 text-sm">{m.profiles?.display_name ?? m.profiles?.email}</span>
+                <Input
+                  type="number" step="0.01" className="w-24"
+                  value={splits[m.user_id] ?? ""}
+                  onChange={(e) => setSplits((s) => ({ ...s, [m.user_id]: e.target.value }))}
+                />
+              </div>
+            ))}
+            <div className={`text-xs ${Math.abs(total - 100) > 0.5 ? "text-rose-600" : "text-muted-foreground"}`}>
+              Total: {total.toFixed(2)}% {Math.abs(total - 100) > 0.5 && "(must equal 100)"}
+            </div>
+          </div>
+        </div>
+        <DialogFooter>
+          <Button onClick={submit}>Add expense</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
