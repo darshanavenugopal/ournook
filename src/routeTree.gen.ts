@@ -9,38 +9,165 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuthenticatedAppIndexRouteImport } from './routes/_authenticated.app.index'
+import { Route as AuthenticatedAppFFamilyIdRouteImport } from './routes/_authenticated.app.f.$familyId'
+import { Route as AuthenticatedAppFFamilyIdIndexRouteImport } from './routes/_authenticated.app.f.$familyId.index'
+import { Route as AuthenticatedAppFFamilyIdRemindersRouteImport } from './routes/_authenticated.app.f.$familyId.reminders'
+import { Route as AuthenticatedAppFFamilyIdMembersRouteImport } from './routes/_authenticated.app.f.$familyId.members'
+import { Route as AuthenticatedAppFFamilyIdListsRouteImport } from './routes/_authenticated.app.f.$familyId.lists'
+import { Route as AuthenticatedAppFFamilyIdExpensesRouteImport } from './routes/_authenticated.app.f.$familyId.expenses'
 
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedRoute = AuthenticatedRouteImport.update({
+  id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedAppIndexRoute = AuthenticatedAppIndexRouteImport.update({
+  id: '/app/',
+  path: '/app/',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedAppFFamilyIdRoute =
+  AuthenticatedAppFFamilyIdRouteImport.update({
+    id: '/app/f/$familyId',
+    path: '/app/f/$familyId',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedAppFFamilyIdIndexRoute =
+  AuthenticatedAppFFamilyIdIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedAppFFamilyIdRoute,
+  } as any)
+const AuthenticatedAppFFamilyIdRemindersRoute =
+  AuthenticatedAppFFamilyIdRemindersRouteImport.update({
+    id: '/reminders',
+    path: '/reminders',
+    getParentRoute: () => AuthenticatedAppFFamilyIdRoute,
+  } as any)
+const AuthenticatedAppFFamilyIdMembersRoute =
+  AuthenticatedAppFFamilyIdMembersRouteImport.update({
+    id: '/members',
+    path: '/members',
+    getParentRoute: () => AuthenticatedAppFFamilyIdRoute,
+  } as any)
+const AuthenticatedAppFFamilyIdListsRoute =
+  AuthenticatedAppFFamilyIdListsRouteImport.update({
+    id: '/lists',
+    path: '/lists',
+    getParentRoute: () => AuthenticatedAppFFamilyIdRoute,
+  } as any)
+const AuthenticatedAppFFamilyIdExpensesRoute =
+  AuthenticatedAppFFamilyIdExpensesRouteImport.update({
+    id: '/expenses',
+    path: '/expenses',
+    getParentRoute: () => AuthenticatedAppFFamilyIdRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/login': typeof LoginRoute
+  '/app/': typeof AuthenticatedAppIndexRoute
+  '/app/f/$familyId': typeof AuthenticatedAppFFamilyIdRouteWithChildren
+  '/app/f/$familyId/expenses': typeof AuthenticatedAppFFamilyIdExpensesRoute
+  '/app/f/$familyId/lists': typeof AuthenticatedAppFFamilyIdListsRoute
+  '/app/f/$familyId/members': typeof AuthenticatedAppFFamilyIdMembersRoute
+  '/app/f/$familyId/reminders': typeof AuthenticatedAppFFamilyIdRemindersRoute
+  '/app/f/$familyId/': typeof AuthenticatedAppFFamilyIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/login': typeof LoginRoute
+  '/app': typeof AuthenticatedAppIndexRoute
+  '/app/f/$familyId/expenses': typeof AuthenticatedAppFFamilyIdExpensesRoute
+  '/app/f/$familyId/lists': typeof AuthenticatedAppFFamilyIdListsRoute
+  '/app/f/$familyId/members': typeof AuthenticatedAppFFamilyIdMembersRoute
+  '/app/f/$familyId/reminders': typeof AuthenticatedAppFFamilyIdRemindersRoute
+  '/app/f/$familyId': typeof AuthenticatedAppFFamilyIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_authenticated': typeof AuthenticatedRouteWithChildren
+  '/login': typeof LoginRoute
+  '/_authenticated/app/': typeof AuthenticatedAppIndexRoute
+  '/_authenticated/app/f/$familyId': typeof AuthenticatedAppFFamilyIdRouteWithChildren
+  '/_authenticated/app/f/$familyId/expenses': typeof AuthenticatedAppFFamilyIdExpensesRoute
+  '/_authenticated/app/f/$familyId/lists': typeof AuthenticatedAppFFamilyIdListsRoute
+  '/_authenticated/app/f/$familyId/members': typeof AuthenticatedAppFFamilyIdMembersRoute
+  '/_authenticated/app/f/$familyId/reminders': typeof AuthenticatedAppFFamilyIdRemindersRoute
+  '/_authenticated/app/f/$familyId/': typeof AuthenticatedAppFFamilyIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/login'
+    | '/app/'
+    | '/app/f/$familyId'
+    | '/app/f/$familyId/expenses'
+    | '/app/f/$familyId/lists'
+    | '/app/f/$familyId/members'
+    | '/app/f/$familyId/reminders'
+    | '/app/f/$familyId/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/login'
+    | '/app'
+    | '/app/f/$familyId/expenses'
+    | '/app/f/$familyId/lists'
+    | '/app/f/$familyId/members'
+    | '/app/f/$familyId/reminders'
+    | '/app/f/$familyId'
+  id:
+    | '__root__'
+    | '/'
+    | '/_authenticated'
+    | '/login'
+    | '/_authenticated/app/'
+    | '/_authenticated/app/f/$familyId'
+    | '/_authenticated/app/f/$familyId/expenses'
+    | '/_authenticated/app/f/$familyId/lists'
+    | '/_authenticated/app/f/$familyId/members'
+    | '/_authenticated/app/f/$familyId/reminders'
+    | '/_authenticated/app/f/$familyId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
+  LoginRoute: typeof LoginRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
@@ -48,11 +175,101 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/app/': {
+      id: '/_authenticated/app/'
+      path: '/app'
+      fullPath: '/app/'
+      preLoaderRoute: typeof AuthenticatedAppIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/app/f/$familyId': {
+      id: '/_authenticated/app/f/$familyId'
+      path: '/app/f/$familyId'
+      fullPath: '/app/f/$familyId'
+      preLoaderRoute: typeof AuthenticatedAppFFamilyIdRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/app/f/$familyId/': {
+      id: '/_authenticated/app/f/$familyId/'
+      path: '/'
+      fullPath: '/app/f/$familyId/'
+      preLoaderRoute: typeof AuthenticatedAppFFamilyIdIndexRouteImport
+      parentRoute: typeof AuthenticatedAppFFamilyIdRoute
+    }
+    '/_authenticated/app/f/$familyId/reminders': {
+      id: '/_authenticated/app/f/$familyId/reminders'
+      path: '/reminders'
+      fullPath: '/app/f/$familyId/reminders'
+      preLoaderRoute: typeof AuthenticatedAppFFamilyIdRemindersRouteImport
+      parentRoute: typeof AuthenticatedAppFFamilyIdRoute
+    }
+    '/_authenticated/app/f/$familyId/members': {
+      id: '/_authenticated/app/f/$familyId/members'
+      path: '/members'
+      fullPath: '/app/f/$familyId/members'
+      preLoaderRoute: typeof AuthenticatedAppFFamilyIdMembersRouteImport
+      parentRoute: typeof AuthenticatedAppFFamilyIdRoute
+    }
+    '/_authenticated/app/f/$familyId/lists': {
+      id: '/_authenticated/app/f/$familyId/lists'
+      path: '/lists'
+      fullPath: '/app/f/$familyId/lists'
+      preLoaderRoute: typeof AuthenticatedAppFFamilyIdListsRouteImport
+      parentRoute: typeof AuthenticatedAppFFamilyIdRoute
+    }
+    '/_authenticated/app/f/$familyId/expenses': {
+      id: '/_authenticated/app/f/$familyId/expenses'
+      path: '/expenses'
+      fullPath: '/app/f/$familyId/expenses'
+      preLoaderRoute: typeof AuthenticatedAppFFamilyIdExpensesRouteImport
+      parentRoute: typeof AuthenticatedAppFFamilyIdRoute
+    }
   }
 }
 
+interface AuthenticatedAppFFamilyIdRouteChildren {
+  AuthenticatedAppFFamilyIdExpensesRoute: typeof AuthenticatedAppFFamilyIdExpensesRoute
+  AuthenticatedAppFFamilyIdListsRoute: typeof AuthenticatedAppFFamilyIdListsRoute
+  AuthenticatedAppFFamilyIdMembersRoute: typeof AuthenticatedAppFFamilyIdMembersRoute
+  AuthenticatedAppFFamilyIdRemindersRoute: typeof AuthenticatedAppFFamilyIdRemindersRoute
+  AuthenticatedAppFFamilyIdIndexRoute: typeof AuthenticatedAppFFamilyIdIndexRoute
+}
+
+const AuthenticatedAppFFamilyIdRouteChildren: AuthenticatedAppFFamilyIdRouteChildren =
+  {
+    AuthenticatedAppFFamilyIdExpensesRoute:
+      AuthenticatedAppFFamilyIdExpensesRoute,
+    AuthenticatedAppFFamilyIdListsRoute: AuthenticatedAppFFamilyIdListsRoute,
+    AuthenticatedAppFFamilyIdMembersRoute:
+      AuthenticatedAppFFamilyIdMembersRoute,
+    AuthenticatedAppFFamilyIdRemindersRoute:
+      AuthenticatedAppFFamilyIdRemindersRoute,
+    AuthenticatedAppFFamilyIdIndexRoute: AuthenticatedAppFFamilyIdIndexRoute,
+  }
+
+const AuthenticatedAppFFamilyIdRouteWithChildren =
+  AuthenticatedAppFFamilyIdRoute._addFileChildren(
+    AuthenticatedAppFFamilyIdRouteChildren,
+  )
+
+interface AuthenticatedRouteChildren {
+  AuthenticatedAppIndexRoute: typeof AuthenticatedAppIndexRoute
+  AuthenticatedAppFFamilyIdRoute: typeof AuthenticatedAppFFamilyIdRouteWithChildren
+}
+
+const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
+  AuthenticatedAppIndexRoute: AuthenticatedAppIndexRoute,
+  AuthenticatedAppFFamilyIdRoute: AuthenticatedAppFFamilyIdRouteWithChildren,
+}
+
+const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
+  AuthenticatedRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AuthenticatedRoute: AuthenticatedRouteWithChildren,
+  LoginRoute: LoginRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
