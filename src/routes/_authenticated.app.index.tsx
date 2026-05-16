@@ -65,11 +65,24 @@ function UnitPicker() {
   const [newName, setNewName] = useState("");
 
   const createUnit = async () => {
-    if (!user || !newName.trim()) return;
+    if (!newName.trim()) return;
     setCreating(true);
+
+    // Always read the freshest auth state right before the insert so
+    // created_by matches auth.uid() on the server (RLS WITH CHECK).
+    const { data: sessionData, error: sessErr } = await supabase.auth.getSession();
+    const session = sessionData?.session;
+    if (sessErr || !session?.user) {
+      setCreating(false);
+      toast.error("Your session expired. Please sign in again.");
+      navigate({ to: "/login" });
+      return;
+    }
+    const uid = session.user.id;
+
     const { data: unit, error } = await supabase
       .from("units")
-      .insert({ name: newName.trim(), created_by: user.id })
+      .insert({ name: newName.trim(), created_by: uid })
       .select()
       .single();
     if (error) {
@@ -78,7 +91,7 @@ function UnitPicker() {
     }
     const { error: mErr } = await supabase
       .from("unit_members")
-      .insert({ unit_id: unit.id, user_id: user.id, role: "owner" });
+      .insert({ unit_id: unit.id, user_id: uid, role: "owner" });
     setCreating(false);
     if (mErr) return toast.error(mErr.message);
     setNewName("");
