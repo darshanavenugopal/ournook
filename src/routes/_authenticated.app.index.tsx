@@ -10,7 +10,7 @@ import {
 import { toast } from "sonner";
 import { Plus, Users, LogOut, Mail } from "lucide-react";
 
-export const Route = createFileRoute("/_authenticated/")({
+export const Route = createFileRoute("/_authenticated/app/")({
   component: FamilyPicker,
 });
 
