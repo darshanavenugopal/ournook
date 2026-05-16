@@ -15,7 +15,7 @@ function Landing() {
     <div className="min-h-screen bg-background">
       <header className="border-b border-border">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
-          <div className="text-lg font-semibold text-foreground">Hearth</div>
+          <div className="text-lg font-semibold text-foreground">Our Nook</div>
           <Link to="/login">
             <Button variant="ghost" size="sm">Sign in</Button>
           </Link>

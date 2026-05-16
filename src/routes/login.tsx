@@ -51,7 +51,7 @@ function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="w-full max-w-sm">
         <Link to="/" className="mb-8 block text-center text-lg font-semibold text-foreground">
-          Hearth
+          Our Nook
         </Link>
         <Tabs defaultValue="signin">
           <TabsList className="grid w-full grid-cols-2">
