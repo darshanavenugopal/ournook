@@ -14,6 +14,7 @@ import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedAppIndexRouteImport } from './routes/_authenticated.app.index'
 import { Route as AuthenticatedAppFFamilyIdRouteImport } from './routes/_authenticated.app.f.$familyId'
+import { Route as AuthenticatedAppFFamilyIdIndexRouteImport } from './routes/_authenticated.app.f.$familyId.index'
 
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
@@ -40,18 +41,25 @@ const AuthenticatedAppFFamilyIdRoute =
     path: '/app/f/$familyId',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedAppFFamilyIdIndexRoute =
+  AuthenticatedAppFFamilyIdIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedAppFFamilyIdRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/app/': typeof AuthenticatedAppIndexRoute
-  '/app/f/$familyId': typeof AuthenticatedAppFFamilyIdRoute
+  '/app/f/$familyId': typeof AuthenticatedAppFFamilyIdRouteWithChildren
+  '/app/f/$familyId/': typeof AuthenticatedAppFFamilyIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/app': typeof AuthenticatedAppIndexRoute
-  '/app/f/$familyId': typeof AuthenticatedAppFFamilyIdRoute
+  '/app/f/$familyId': typeof AuthenticatedAppFFamilyIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -59,11 +67,12 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/login': typeof LoginRoute
   '/_authenticated/app/': typeof AuthenticatedAppIndexRoute
-  '/_authenticated/app/f/$familyId': typeof AuthenticatedAppFFamilyIdRoute
+  '/_authenticated/app/f/$familyId': typeof AuthenticatedAppFFamilyIdRouteWithChildren
+  '/_authenticated/app/f/$familyId/': typeof AuthenticatedAppFFamilyIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/app/' | '/app/f/$familyId'
+  fullPaths: '/' | '/login' | '/app/' | '/app/f/$familyId' | '/app/f/$familyId/'
   fileRoutesByTo: FileRoutesByTo
   to: '/' | '/login' | '/app' | '/app/f/$familyId'
   id:
@@ -73,6 +82,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/_authenticated/app/'
     | '/_authenticated/app/f/$familyId'
+    | '/_authenticated/app/f/$familyId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -118,17 +128,38 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppFFamilyIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/app/f/$familyId/': {
+      id: '/_authenticated/app/f/$familyId/'
+      path: '/'
+      fullPath: '/app/f/$familyId/'
+      preLoaderRoute: typeof AuthenticatedAppFFamilyIdIndexRouteImport
+      parentRoute: typeof AuthenticatedAppFFamilyIdRoute
+    }
   }
 }
 
+interface AuthenticatedAppFFamilyIdRouteChildren {
+  AuthenticatedAppFFamilyIdIndexRoute: typeof AuthenticatedAppFFamilyIdIndexRoute
+}
+
+const AuthenticatedAppFFamilyIdRouteChildren: AuthenticatedAppFFamilyIdRouteChildren =
+  {
+    AuthenticatedAppFFamilyIdIndexRoute: AuthenticatedAppFFamilyIdIndexRoute,
+  }
+
+const AuthenticatedAppFFamilyIdRouteWithChildren =
+  AuthenticatedAppFFamilyIdRoute._addFileChildren(
+    AuthenticatedAppFFamilyIdRouteChildren,
+  )
+
 interface AuthenticatedRouteChildren {
   AuthenticatedAppIndexRoute: typeof AuthenticatedAppIndexRoute
-  AuthenticatedAppFFamilyIdRoute: typeof AuthenticatedAppFFamilyIdRoute
+  AuthenticatedAppFFamilyIdRoute: typeof AuthenticatedAppFFamilyIdRouteWithChildren
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedAppIndexRoute: AuthenticatedAppIndexRoute,
-  AuthenticatedAppFFamilyIdRoute: AuthenticatedAppFFamilyIdRoute,
+  AuthenticatedAppFFamilyIdRoute: AuthenticatedAppFFamilyIdRouteWithChildren,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
