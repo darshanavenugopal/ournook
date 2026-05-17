@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { createFileRoute, redirect, useNavigate, Link } from "@tanstack/react-router";
+import { createFileRoute, redirect, useNavigate, useSearch, Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,20 +7,31 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { toast } from "sonner";
 
+type LoginSearch = { redirect?: string };
+
 export const Route = createFileRoute("/login")({
-  beforeLoad: async () => {
+  validateSearch: (search: Record<string, unknown>): LoginSearch => ({
+    redirect: typeof search.redirect === "string" ? search.redirect : undefined,
+  }),
+  beforeLoad: async ({ search }) => {
     const { data } = await supabase.auth.getSession();
-    if (data.session) throw redirect({ to: "/app" });
+    if (data.session) {
+      throw redirect({ to: (search as LoginSearch).redirect ?? "/app" });
+    }
   },
   component: LoginPage,
 });
 
 function LoginPage() {
   const navigate = useNavigate();
+  const search = useSearch({ from: "/login" });
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [loading, setLoading] = useState(false);
+  const [forgotOpen, setForgotOpen] = useState(false);
+
+  const redirectTarget = search.redirect ?? "/app";
 
   const signIn = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -28,7 +39,7 @@ function LoginPage() {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     setLoading(false);
     if (error) return toast.error(error.message);
-    navigate({ to: "/app" });
+    navigate({ to: redirectTarget });
   };
 
   const signUp = async (e: React.FormEvent) => {
@@ -38,13 +49,24 @@ function LoginPage() {
       email,
       password,
       options: {
-        emailRedirectTo: `${window.location.origin}/app`,
+        // Land on "/" so the URL hash is consumed before the auth-gated route loads.
+        emailRedirectTo: `${window.location.origin}/`,
         data: { display_name: displayName || email.split("@")[0] },
       },
     });
     setLoading(false);
     if (error) return toast.error(error.message);
     toast.success("Check your email to confirm your account, then sign in.");
+  };
+
+  const sendReset = async () => {
+    if (!email) return toast.error("Enter your email above first.");
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/reset-password`,
+    });
+    if (error) return toast.error(error.message);
+    setForgotOpen(false);
+    toast.success("Check your email for a reset link.");
   };
 
   return (
@@ -65,6 +87,28 @@ function LoginPage() {
               <Button type="submit" disabled={loading} className="w-full">
                 {loading ? "Signing in…" : "Sign in"}
               </Button>
+              <div className="text-center">
+                {forgotOpen ? (
+                  <div className="space-y-2">
+                    <p className="text-xs text-muted-foreground">
+                      We'll send a reset link to the email above.
+                    </p>
+                    <div className="flex justify-center gap-2">
+                      <Button type="button" size="sm" variant="ghost"
+                        onClick={() => setForgotOpen(false)}>Cancel</Button>
+                      <Button type="button" size="sm" onClick={sendReset}>
+                        Send reset link
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <button type="button"
+                    onClick={() => setForgotOpen(true)}
+                    className="text-xs text-muted-foreground underline-offset-4 hover:underline">
+                    Forgot password?
+                  </button>
+                )}
+              </div>
             </form>
           </TabsContent>
           <TabsContent value="signup">
