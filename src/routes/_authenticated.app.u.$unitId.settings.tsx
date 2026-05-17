@@ -233,16 +233,19 @@ function UnitSettingsPage() {
                 </div>
               )}
               <div className="space-y-2">
-                {members.map((m) => (
+                {members.map((m, idx) => (
                   <div key={m.user_id} className="flex items-center justify-between rounded-lg border border-border bg-card p-3">
                     <div className="min-w-0">
                       <div className="font-medium truncate">
-                        {m.profile?.display_name ?? m.profile?.email ?? "Unknown"}
+                        <span className="text-muted-foreground">Member {idx + 1}:</span>{" "}
+                        {m.profile?.email ?? "Unknown"}
                         {m.user_id === me && (
                           <span className="ml-2 text-xs font-normal text-muted-foreground">(you)</span>
                         )}
                       </div>
-                      <div className="text-xs text-muted-foreground truncate">{m.profile?.email}</div>
+                      {m.profile?.display_name && (
+                        <div className="text-xs text-muted-foreground truncate">{m.profile.display_name}</div>
+                      )}
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <Badge variant={m.role === "owner" ? "default" : "secondary"}>{m.role}</Badge>
