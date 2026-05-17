@@ -9,12 +9,10 @@ import { Badge } from "@/components/ui/badge";
 import {
   Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter,
-} from "@/components/ui/dialog";
 import { Mail, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
 import { TOP_CURRENCIES, REST_CURRENCIES } from "@/lib/currencies";
+import { InviteMemberDialog } from "@/components/invite-member-dialog";
 
 export const Route = createFileRoute("/_authenticated/app/u/$unitId/members")({
   component: MembersPage,
