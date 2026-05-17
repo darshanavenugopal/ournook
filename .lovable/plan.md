@@ -1,50 +1,71 @@
 
-## Scope (phase 1, ship now)
+## Goal
 
-1. **Currency dropdown — full ISO 4217 with top 20 pinned**
-   - Replace the small list in `src/lib/currencies.ts` with the full ISO 4217 set (~170 codes, code + name + symbol).
-   - Add an ordered `TOP_CURRENCIES` array (USD, EUR, GBP, INR, JPY, CNY, AUD, CAD, CHF, SGD, HKD, AED, SAR, ZAR, BRL, MXN, NZD, KRW, SEK, NOK).
-   - Export a `getCurrencyOptions()` helper returning `[...top, divider, ...rest sorted alphabetically by code]`.
-   - Wire into all currency selects: unit-create dialog (`_authenticated.app.index.tsx`), unit default-currency editor (`members.tsx`), and per-expense currency dropdown (`expenses.tsx`).
+When a new user signs up with an email that has one or more pending unit invites, they should land directly inside those units — no "Accept" click required.
 
-2. **"Paid by" restricted to unit members**
-   - Audit `_authenticated.app.u.$unitId.expenses.tsx`: confirm the Paid By select sources from `unit_members` joined with `profiles` for the current `unitId` only (no global profile list, no invitees).
-   - Same for the split-percentage rows. Invited-but-not-yet-joined emails must NOT appear.
-   - No schema change — purely a query/UI verification + fix if needed.
+## Findings
 
-3. **Calendar export / share (.ics, no OAuth)**
-   - Add `src/lib/ics.ts` with two pure functions:
-     - `eventToIcs(event)` → single VEVENT string
-     - `eventsToIcs(events, calName)` → full VCALENDAR document
-   - In `_authenticated.app.u.$unitId.calendar.tsx`:
-     - **Per-event "Share" button** in the event detail popover → downloads `<title>.ics`.
-     - **Top-bar "Export calendar" button** → downloads `<unit-name>-calendar.ics` containing all non-deleted future + past events for the unit.
-   - Uses a Blob + `<a download>` trigger; works with Apple Calendar, Google Calendar (import), Outlook, etc. No OAuth, no server function needed.
-   - Include: UID (event id), DTSTAMP, DTSTART/DTEND (or DATE for all-day), SUMMARY, DESCRIPTION, LOCATION (text + geo if lat/lng present).
+1. **RLS gating (test 1) is already correct.** Every shared-data table (`lists`, `list_items`, `reminders`, `events`, `expenses`, `expense_splits`) uses `USING (is_unit_member(unit_id))` and the `units` / `unit_members` tables follow the same pattern. Non-members get zero rows back and cannot insert. No change needed.
 
-4. **Defer Google Calendar push (phase 2)**
-   - Leave existing schema (`events.google_event_id`, `google_oauth_tokens`) untouched.
-   - Remove or hide the "Connect Google Calendar" button in `members.tsx` for now (or relabel as "Coming soon" and disable) so users don't hit a dead end.
+2. **Auto-join on signup (test 2) is missing.** Today:
+   - `handle_new_user` trigger only inserts into `profiles`.
+   - Invites sit in `unit_invites` with `status='pending'` until the invitee clicks Accept.
+   - The unit picker shows pending invites, but the user has to act on them.
 
-5. **Defer event reminders (e.g. 15 min before)** — out of scope, no UI for it.
+## Fix (one migration, no frontend changes)
 
-## Technical notes
+Extend `public.handle_new_user()` so that, in addition to inserting the profile, it accepts every pending invite matching the new user's email atomically:
 
-- ISO 4217 list is static — bundle it as a TS const, no API call.
-- ICS line endings must be CRLF (`\r\n`); long lines should be folded at 75 octets (helper handles this).
-- `DTSTAMP` and timestamps in UTC (`YYYYMMDDTHHMMSSZ`); all-day uses `VALUE=DATE`.
-- No new dependencies. No new migrations. No new secrets.
+```sql
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  -- 1. Profile row
+  INSERT INTO public.profiles (id, email, display_name)
+  VALUES (
+    new.id,
+    new.email,
+    coalesce(new.raw_user_meta_data->>'display_name', split_part(new.email,'@',1))
+  )
+  ON CONFLICT (id) DO NOTHING;
 
-## Files touched
+  -- 2. Auto-join every pending invite for this email
+  INSERT INTO public.unit_members (unit_id, user_id, role)
+  SELECT i.unit_id, new.id, 'member'
+  FROM public.unit_invites i
+  WHERE i.status = 'pending'
+    AND lower(i.email) = lower(new.email)
+  ON CONFLICT DO NOTHING;
 
-- `src/lib/currencies.ts` (rewrite with full list + helper)
-- `src/lib/ics.ts` (new)
-- `src/routes/_authenticated.app.u.$unitId.calendar.tsx` (Share + Export buttons)
-- `src/routes/_authenticated.app.u.$unitId.expenses.tsx` (verify Paid-by source)
-- `src/routes/_authenticated.app.u.$unitId.members.tsx` (disable Google connect button)
-- `src/routes/_authenticated.app.index.tsx` (use new currency helper, if not already)
+  UPDATE public.unit_invites
+  SET status = 'accepted'
+  WHERE status = 'pending'
+    AND lower(email) = lower(new.email);
+
+  RETURN new;
+END;
+$$;
+```
+
+Trigger on `auth.users` already invokes this function — no need to recreate it.
+
+### Notes
+- Idempotent: `ON CONFLICT DO NOTHING` covers the (unlikely) race where a user is invited twice.
+- Email matching is case-insensitive (`lower()`), same convention used everywhere else in the codebase.
+- The existing manual `accept_invite` RPC stays — it covers the case of an **existing** user who gets invited later. They still see the pending invite in the unit picker and click Accept.
+- No frontend changes. The unit picker will simply show no pending invites for newly-signed-up users because they're already members.
 
 ## Out of scope
 
-- Google OAuth + one-way push (phase 2, separate PR)
-- Event-time reminders / notifications (future)
+- Auto-accepting invites on each sign-in for pre-existing accounts (current manual flow is fine and avoids surprising users).
+- Email notifications to invitees (separate feature).
+
+## Verification after migration
+
+1. Owner of unit A invites `new@example.com` → row appears in `unit_invites` (pending).
+2. `new@example.com` signs up → user lands on `/app`, sees unit A in their list (no "Pending invites" section), invite row flipped to `accepted`.
+3. Non-member of unit B tries to read its events via direct Supabase call → returns zero rows (RLS).
