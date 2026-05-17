@@ -88,6 +88,11 @@ function LoginPage() {
         <Link to="/" className="mb-8 block text-center text-lg font-semibold text-foreground">
           Our Nook
         </Link>
+        {hasInvite && (
+          <div className="mb-4 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">
+            You've been invited to join a unit. Sign in or create an account to accept.
+          </div>
+        )}
         <Tabs defaultValue="signin">
           <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="signin">Sign in</TabsTrigger>
