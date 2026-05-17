@@ -48,6 +48,16 @@ function CalendarPage() {
   const [editing, setEditing] = useState<EventRow | null>(null);
   const [open, setOpen] = useState(false);
 
+  const { data: unit } = useQuery({
+    queryKey: ["unit-name", unitId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("units").select("name").eq("id", unitId).single();
+      if (error) throw error;
+      return data as { name: string };
+    },
+  });
+
   const { data: events = [] } = useQuery({
     queryKey: ["events", unitId],
     queryFn: async () => {
