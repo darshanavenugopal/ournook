@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -13,8 +13,9 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { Plus, Users, LogOut, Mail, UserPlus, ArrowRight, Settings } from "lucide-react";
+import { Plus, Users, LogOut, Mail, UserPlus, ArrowRight, Settings, Ticket } from "lucide-react";
 import { TOP_CURRENCIES, REST_CURRENCIES } from "@/lib/currencies";
+import { clearPendingInvite, readPendingInvite, redeemInvite } from "@/lib/invite";
 
 export const Route = createFileRoute("/_authenticated/app/")({
   component: UnitPicker,
