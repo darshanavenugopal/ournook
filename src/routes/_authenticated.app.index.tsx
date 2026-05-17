@@ -129,6 +129,39 @@ function UnitPicker() {
     navigate({ to: "/" });
   };
 
+  // Auto-redeem any pending invite token captured pre-signup.
+  useEffect(() => {
+    if (!user) return;
+    const token = readPendingInvite();
+    if (!token) return;
+    (async () => {
+      const unitId = await redeemInvite(token);
+      clearPendingInvite();
+      if (unitId) {
+        qc.invalidateQueries();
+        toast.success("Joined unit via invite link");
+        navigate({ to: "/app/u/$unitId", params: { unitId } });
+      }
+    })();
+  }, [user, qc, navigate]);
+
+  // Manual code entry
+  const [codeOpen, setCodeOpen] = useState(false);
+  const [code, setCode] = useState("");
+  const [redeeming, setRedeeming] = useState(false);
+  const submitCode = async () => {
+    const token = code.trim();
+    if (!token) return;
+    setRedeeming(true);
+    const unitId = await redeemInvite(token);
+    setRedeeming(false);
+    if (!unitId) return toast.error("That invite code isn't valid or has been used.");
+    setCode(""); setCodeOpen(false);
+    qc.invalidateQueries();
+    toast.success("Joined unit");
+    navigate({ to: "/app/u/$unitId", params: { unitId } });
+  };
+
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b border-border">
