@@ -6,14 +6,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+  Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter,
 } from "@/components/ui/dialog";
 import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { CURRENCIES, formatAmount } from "@/lib/currencies";
+import { TOP_CURRENCIES, REST_CURRENCIES, formatAmount } from "@/lib/currencies";
 
 export const Route = createFileRoute("/_authenticated/app/u/$unitId/expenses")({
   component: ExpensesPage,
@@ -260,7 +260,11 @@ function AddExpenseDialog({
               <Select value={currency} onValueChange={setCurrency}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {CURRENCIES.map((c) => (
+                  {TOP_CURRENCIES.map((c) => (
+                    <SelectItem key={c.code} value={c.code}>{c.code}</SelectItem>
+                  ))}
+                  <SelectSeparator />
+                  {REST_CURRENCIES.map((c) => (
                     <SelectItem key={c.code} value={c.code}>{c.code}</SelectItem>
                   ))}
                 </SelectContent>

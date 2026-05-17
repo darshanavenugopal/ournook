@@ -7,14 +7,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+  Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter,
 } from "@/components/ui/dialog";
 import { Mail, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
-import { CURRENCIES } from "@/lib/currencies";
+import { TOP_CURRENCIES, REST_CURRENCIES } from "@/lib/currencies";
 
 export const Route = createFileRoute("/_authenticated/app/u/$unitId/members")({
   component: MembersPage,
@@ -136,7 +136,11 @@ function MembersPage() {
           >
             <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
             <SelectContent>
-              {CURRENCIES.map((c) => (
+              {TOP_CURRENCIES.map((c) => (
+                <SelectItem key={c.code} value={c.code}>{c.code} — {c.name}</SelectItem>
+              ))}
+              <SelectSeparator />
+              {REST_CURRENCIES.map((c) => (
                 <SelectItem key={c.code} value={c.code}>{c.code} — {c.name}</SelectItem>
               ))}
             </SelectContent>

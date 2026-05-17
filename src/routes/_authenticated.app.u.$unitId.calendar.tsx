@@ -12,9 +12,10 @@ import {
 import { Calendar as BigCalendar, dateFnsLocalizer, type View } from "react-big-calendar";
 import { format, parse, startOfWeek, getDay } from "date-fns";
 import { enUS } from "date-fns/locale";
-import { CalendarIcon, List as ListIcon, MapPin, Plus, Trash2, ArrowDownUp } from "lucide-react";
+import { CalendarIcon, List as ListIcon, MapPin, Plus, Trash2, ArrowDownUp, Download, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { PlacesAutocomplete, type PlaceValue } from "@/components/places-autocomplete";
+import { eventToIcs, eventsToIcs, downloadIcs } from "@/lib/ics";
 import "react-big-calendar/lib/css/react-big-calendar.css";
 
 export const Route = createFileRoute("/_authenticated/app/u/$unitId/calendar")({
@@ -46,6 +47,16 @@ function CalendarPage() {
   const [sortDesc, setSortDesc] = useState(false);
   const [editing, setEditing] = useState<EventRow | null>(null);
   const [open, setOpen] = useState(false);
+
+  const { data: unit } = useQuery({
+    queryKey: ["unit-name", unitId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("units").select("name").eq("id", unitId).single();
+      if (error) throw error;
+      return data as { name: string };
+    },
+  });
 
   const { data: events = [] } = useQuery({
     queryKey: ["events", unitId],
@@ -102,6 +113,17 @@ function CalendarPage() {
     });
   };
 
+  const exportAll = () => {
+    if (events.length === 0) return toast.error("No events to export.");
+    const calName = unit?.name ? `${unit.name} Calendar` : "Calendar";
+    const ics = eventsToIcs(events, calName);
+    downloadIcs(`${unit?.name ?? "calendar"}.ics`, ics);
+  };
+
+  const shareOne = (e: EventRow) => {
+    downloadIcs(e.title, eventToIcs(e));
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -125,6 +147,9 @@ function CalendarPage() {
               <ArrowDownUp className="h-3.5 w-3.5" /> {sortDesc ? "Newest first" : "Oldest first"}
             </Button>
           )}
+          <Button variant="outline" size="sm" onClick={exportAll} title="Download an .ics file you can import into Google, Apple, Outlook…">
+            <Download className="h-3.5 w-3.5" /> Export
+          </Button>
           <Button onClick={() => { setEditing(null); setOpen(true); }}>
             <Plus className="h-4 w-4" /> New event
           </Button>
@@ -199,6 +224,7 @@ function CalendarPage() {
         editing={editing}
         onSaved={() => qc.invalidateQueries({ queryKey: ["events", unitId] })}
         onDeleted={(e) => remove(e)}
+        onShare={(e) => shareOne(e)}
       />
     </div>
   );
@@ -212,7 +238,7 @@ function toLocalInputValue(iso: string | null): string {
 }
 
 function EventDialog({
-  unitId, open, onOpenChange, editing, onSaved, onDeleted,
+  unitId, open, onOpenChange, editing, onSaved, onDeleted, onShare,
 }: {
   unitId: string;
   open: boolean;
@@ -220,6 +246,7 @@ function EventDialog({
   editing: EventRow | null;
   onSaved: () => void;
   onDeleted: (e: EventRow) => void;
+  onShare: (e: EventRow) => void;
 }) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -302,13 +329,20 @@ function EventDialog({
             </div>
           </div>
         </div>
-        <DialogFooter className="flex justify-between sm:justify-between">
+        <DialogFooter className="flex justify-between sm:justify-between gap-2">
           {editing ? (
             <Button variant="ghost" onClick={() => { onOpenChange(false); onDeleted(editing); }}>
               <Trash2 className="h-4 w-4" /> Delete
             </Button>
           ) : <span />}
-          <Button onClick={save}>{editing ? "Save" : "Create"}</Button>
+          <div className="flex gap-2">
+            {editing && (
+              <Button variant="outline" onClick={() => onShare(editing)} title="Download .ics — add to Google, Apple, Outlook…">
+                <Share2 className="h-4 w-4" /> Share
+              </Button>
+            )}
+            <Button onClick={save}>{editing ? "Save" : "Create"}</Button>
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>
