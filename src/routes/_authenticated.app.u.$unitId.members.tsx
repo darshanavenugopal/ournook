@@ -68,20 +68,6 @@ function MembersPage() {
   const myRole = members.find((m) => m.user_id === me)?.role;
   const isOwner = myRole === "owner";
 
-  const [open, setOpen] = useState(false);
-  const [email, setEmail] = useState("");
-
-  const invite = async () => {
-    if (!email.trim() || !me) return;
-    const { error } = await supabase.from("unit_invites").insert({
-      unit_id: unitId, email: email.trim().toLowerCase(), invited_by: me,
-    });
-    if (error) return toast.error(error.message);
-    toast.success(`Invited ${email}. They'll see the invite when they sign in.`);
-    setEmail(""); setOpen(false);
-    qc.invalidateQueries({ queryKey: ["invites", unitId] });
-  };
-
   const revoke = async (id: string) => {
     await supabase.from("unit_invites").update({ status: "revoked" }).eq("id", id);
     qc.invalidateQueries({ queryKey: ["invites", unitId] });
