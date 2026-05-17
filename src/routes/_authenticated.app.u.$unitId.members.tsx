@@ -75,13 +75,25 @@ function MembersPage() {
     qc.invalidateQueries({ queryKey: ["invites", unitId] });
   };
 
-  const removeMember = async (userId: string) => {
-    if (!confirm("Remove this member from the unit?")) return;
+  const removeMember = async (m: Member) => {
     const { error } = await supabase
       .from("unit_members").delete()
-      .eq("unit_id", unitId).eq("user_id", userId);
+      .eq("unit_id", unitId).eq("user_id", m.user_id);
     if (error) return toast.error(error.message);
     qc.invalidateQueries({ queryKey: ["members-detail", unitId] });
+    const name = m.profiles?.display_name ?? m.profiles?.email ?? "member";
+    toast(`Removed ${name}`, {
+      action: {
+        label: "Undo",
+        onClick: async () => {
+          const { error: iErr } = await supabase
+            .from("unit_members")
+            .insert({ unit_id: unitId, user_id: m.user_id, role: m.role });
+          if (iErr) return toast.error(iErr.message);
+          qc.invalidateQueries({ queryKey: ["members-detail", unitId] });
+        },
+      },
+    });
   };
 
   return (
@@ -116,7 +128,7 @@ function MembersPage() {
               <div className="flex items-center gap-2">
                 <Badge variant={m.role === "owner" ? "default" : "secondary"}>{m.role}</Badge>
                 {isOwner && m.user_id !== me && (
-                  <Button size="icon" variant="ghost" onClick={() => removeMember(m.user_id)}>
+                  <Button size="icon" variant="ghost" onClick={() => removeMember(m)}>
                     <X className="h-4 w-4" />
                   </Button>
                 )}

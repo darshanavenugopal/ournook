@@ -52,9 +52,26 @@ function RemindersPage() {
     qc.invalidateQueries({ queryKey: ["reminders", unitId] });
   };
 
-  const remove = async (id: string) => {
-    await supabase.from("reminders").delete().eq("id", id);
+  const remove = async (r: Reminder) => {
+    const { data: u } = await supabase.auth.getUser();
+    if (!u.user) return;
+    const uid = u.user.id;
+    const { error } = await supabase.from("reminders").delete().eq("id", r.id);
+    if (error) return toast.error(error.message);
     qc.invalidateQueries({ queryKey: ["reminders", unitId] });
+    toast(`Deleted "${r.title}"`, {
+      action: {
+        label: "Undo",
+        onClick: async () => {
+          const { error: iErr } = await supabase.from("reminders").insert({
+            id: r.id, unit_id: unitId, title: r.title,
+            notes: r.notes, due_at: r.due_at, created_by: uid,
+          });
+          if (iErr) return toast.error(iErr.message);
+          qc.invalidateQueries({ queryKey: ["reminders", unitId] });
+        },
+      },
+    });
   };
 
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -133,7 +150,7 @@ function RemindersPage() {
                 <Button size="icon" variant="ghost" onClick={() => downloadIcs(r)} title="Export to calendar (.ics)">
                   <Download className="h-4 w-4" />
                 </Button>
-                <Button size="icon" variant="ghost" onClick={() => remove(r.id)}>
+                <Button size="icon" variant="ghost" onClick={() => remove(r)}>
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </div>
