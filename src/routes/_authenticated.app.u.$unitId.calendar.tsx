@@ -224,6 +224,7 @@ function CalendarPage() {
         editing={editing}
         onSaved={() => qc.invalidateQueries({ queryKey: ["events", unitId] })}
         onDeleted={(e) => remove(e)}
+        onShare={(e) => shareOne(e)}
       />
     </div>
   );
@@ -237,7 +238,7 @@ function toLocalInputValue(iso: string | null): string {
 }
 
 function EventDialog({
-  unitId, open, onOpenChange, editing, onSaved, onDeleted,
+  unitId, open, onOpenChange, editing, onSaved, onDeleted, onShare,
 }: {
   unitId: string;
   open: boolean;
@@ -245,6 +246,7 @@ function EventDialog({
   editing: EventRow | null;
   onSaved: () => void;
   onDeleted: (e: EventRow) => void;
+  onShare: (e: EventRow) => void;
 }) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -327,13 +329,20 @@ function EventDialog({
             </div>
           </div>
         </div>
-        <DialogFooter className="flex justify-between sm:justify-between">
+        <DialogFooter className="flex justify-between sm:justify-between gap-2">
           {editing ? (
             <Button variant="ghost" onClick={() => { onOpenChange(false); onDeleted(editing); }}>
               <Trash2 className="h-4 w-4" /> Delete
             </Button>
           ) : <span />}
-          <Button onClick={save}>{editing ? "Save" : "Create"}</Button>
+          <div className="flex gap-2">
+            {editing && (
+              <Button variant="outline" onClick={() => onShare(editing)} title="Download .ics — add to Google, Apple, Outlook…">
+                <Share2 className="h-4 w-4" /> Share
+              </Button>
+            )}
+            <Button onClick={save}>{editing ? "Save" : "Create"}</Button>
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>
