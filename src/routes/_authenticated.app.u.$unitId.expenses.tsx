@@ -142,7 +142,7 @@ function ExpensesPage() {
                   {e.status === "open" && (
                     <Button size="sm" variant="outline" onClick={() => settle(e.id)}>Settle</Button>
                   )}
-                  <Button size="icon" variant="ghost" onClick={() => remove(e.id)}>
+                  <Button size="icon" variant="ghost" onClick={() => remove(e.id, e.description)}>
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 </div>
