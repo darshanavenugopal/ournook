@@ -130,10 +130,44 @@ export interface FileRoutesById {
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: string
+  fullPaths:
+    | '/'
+    | '/login'
+    | '/reset-password'
+    | '/app/'
+    | '/app/u/$unitId'
+    | '/app/u/$unitId/calendar'
+    | '/app/u/$unitId/expenses'
+    | '/app/u/$unitId/lists'
+    | '/app/u/$unitId/members'
+    | '/app/u/$unitId/reminders'
+    | '/app/u/$unitId/'
   fileRoutesByTo: FileRoutesByTo
-  to: string
-  id: string
+  to:
+    | '/'
+    | '/login'
+    | '/reset-password'
+    | '/app'
+    | '/app/u/$unitId/calendar'
+    | '/app/u/$unitId/expenses'
+    | '/app/u/$unitId/lists'
+    | '/app/u/$unitId/members'
+    | '/app/u/$unitId/reminders'
+    | '/app/u/$unitId'
+  id:
+    | '__root__'
+    | '/'
+    | '/_authenticated'
+    | '/login'
+    | '/reset-password'
+    | '/_authenticated/app/'
+    | '/_authenticated/app/u/$unitId'
+    | '/_authenticated/app/u/$unitId/calendar'
+    | '/_authenticated/app/u/$unitId/expenses'
+    | '/_authenticated/app/u/$unitId/lists'
+    | '/_authenticated/app/u/$unitId/members'
+    | '/_authenticated/app/u/$unitId/reminders'
+    | '/_authenticated/app/u/$unitId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
