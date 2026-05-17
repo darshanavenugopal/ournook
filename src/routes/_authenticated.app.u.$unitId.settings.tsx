@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -16,11 +16,27 @@ export const Route = createFileRoute("/_authenticated/app/u/$unitId/settings")({
   component: UnitSettingsPage,
 });
 
-type Member = {
-  user_id: string; role: "owner" | "member";
-  profiles: { display_name: string | null; email: string } | null;
-};
+type Profile = { id: string; display_name: string | null; email: string };
+type MemberRow = { user_id: string; role: "owner" | "member" };
+type Member = MemberRow & { profile: Profile | null };
 type Invite = { id: string; email: string; status: string; created_at: string };
+
+// A reasonable default set of time zones, with the browser's TZ pulled to the top.
+const FALLBACK_TZS = [
+  "UTC",
+  "Asia/Kolkata", "Asia/Dubai", "Asia/Singapore", "Asia/Tokyo", "Asia/Hong_Kong",
+  "Europe/London", "Europe/Paris", "Europe/Berlin", "Europe/Moscow",
+  "America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles",
+  "America/Sao_Paulo", "Australia/Sydney", "Pacific/Auckland",
+];
+function getAllTimezones(): string[] {
+  type IntlMaybe = typeof Intl & { supportedValuesOf?: (k: string) => string[] };
+  const intl = Intl as IntlMaybe;
+  if (typeof intl.supportedValuesOf === "function") {
+    try { return intl.supportedValuesOf("timeZone"); } catch { /* noop */ }
+  }
+  return FALLBACK_TZS;
+}
 
 function UnitSettingsPage() {
   const { unitId } = useParams({ from: "/_authenticated/app/u/$unitId/settings" });
@@ -32,21 +48,33 @@ function UnitSettingsPage() {
     queryKey: ["unit", unitId],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("units").select("id, name, default_currency").eq("id", unitId).single();
+        .from("units").select("id, name, default_currency, default_timezone").eq("id", unitId).single();
       if (error) throw error;
       return data;
     },
   });
 
-  const { data: members = [] } = useQuery({
+  // Fetch member rows, then their profiles separately (no FK declared between
+  // unit_members.user_id and profiles.id, so PostgREST embeds return empty).
+  const { data: members = [], isLoading: membersLoading } = useQuery({
     queryKey: ["members-detail", unitId],
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data: rows, error } = await supabase
         .from("unit_members")
-        .select("user_id, role, profiles(display_name, email)")
+        .select("user_id, role")
         .eq("unit_id", unitId);
       if (error) throw error;
-      return data as unknown as Member[];
+      const memberRows = (rows ?? []) as MemberRow[];
+      if (memberRows.length === 0) return [] as Member[];
+
+      const ids = memberRows.map((r) => r.user_id);
+      const { data: profiles, error: pErr } = await supabase
+        .from("profiles")
+        .select("id, display_name, email")
+        .in("id", ids);
+      if (pErr) throw pErr;
+      const byId = new Map<string, Profile>((profiles ?? []).map((p) => [p.id, p as Profile]));
+      return memberRows.map((r) => ({ ...r, profile: byId.get(r.user_id) ?? null }));
     },
   });
 
@@ -66,6 +94,14 @@ function UnitSettingsPage() {
   const myRole = members.find((m) => m.user_id === me)?.role;
   const isOwner = myRole === "owner";
 
+  const timezones = useMemo(() => {
+    const all = getAllTimezones();
+    const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const top = Array.from(new Set([browserTz, "UTC"].filter(Boolean))) as string[];
+    const rest = all.filter((t) => !top.includes(t));
+    return { top, rest };
+  }, []);
+
   const revoke = async (id: string) => {
     await supabase.from("unit_invites").update({ status: "revoked" }).eq("id", id);
     qc.invalidateQueries({ queryKey: ["invites", unitId] });
@@ -77,7 +113,7 @@ function UnitSettingsPage() {
       .eq("unit_id", unitId).eq("user_id", m.user_id);
     if (error) return toast.error(error.message);
     qc.invalidateQueries({ queryKey: ["members-detail", unitId] });
-    const name = m.profiles?.display_name ?? m.profiles?.email ?? "member";
+    const name = m.profile?.display_name ?? m.profile?.email ?? "member";
     toast(`Removed ${name}`, {
       action: {
         label: "Undo",
@@ -100,6 +136,13 @@ function UnitSettingsPage() {
     toast.success(`Default currency set to ${code}`);
   };
 
+  const setDefaultTimezone = async (tz: string) => {
+    const { error } = await supabase.from("units").update({ default_timezone: tz }).eq("id", unitId);
+    if (error) return toast.error(error.message);
+    qc.invalidateQueries({ queryKey: ["unit", unitId] });
+    toast.success(`Default time zone set to ${tz}`);
+  };
+
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b border-border">
@@ -117,27 +160,52 @@ function UnitSettingsPage() {
       <main className="mx-auto max-w-3xl px-6 py-8 space-y-8">
         <section>
           <h2 className="mb-3 text-sm font-medium text-muted-foreground">Preferences</h2>
-          <div className="rounded-lg border border-border bg-card p-4 flex items-center justify-between">
-            <div>
-              <div className="font-medium">Default currency</div>
-              <div className="text-xs text-muted-foreground">Used as the default when adding expenses.</div>
+          <div className="space-y-2">
+            <div className="rounded-lg border border-border bg-card p-4 flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <div className="font-medium">Default currency</div>
+                <div className="text-xs text-muted-foreground">Used as the default when adding expenses.</div>
+              </div>
+              <Select
+                value={unit?.default_currency ?? "INR"}
+                onValueChange={setDefaultCurrency}
+                disabled={!isOwner}
+              >
+                <SelectTrigger className="w-36 shrink-0"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {TOP_CURRENCIES.map((c) => (
+                    <SelectItem key={c.code} value={c.code}>{c.code} — {c.name}</SelectItem>
+                  ))}
+                  <SelectSeparator />
+                  {REST_CURRENCIES.map((c) => (
+                    <SelectItem key={c.code} value={c.code}>{c.code} — {c.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
-            <Select
-              value={unit?.default_currency ?? "INR"}
-              onValueChange={setDefaultCurrency}
-              disabled={!isOwner}
-            >
-              <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {TOP_CURRENCIES.map((c) => (
-                  <SelectItem key={c.code} value={c.code}>{c.code} — {c.name}</SelectItem>
-                ))}
-                <SelectSeparator />
-                {REST_CURRENCIES.map((c) => (
-                  <SelectItem key={c.code} value={c.code}>{c.code} — {c.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+
+            <div className="rounded-lg border border-border bg-card p-4 flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <div className="font-medium">Default time zone</div>
+                <div className="text-xs text-muted-foreground">Used for events, tasks, and reminders.</div>
+              </div>
+              <Select
+                value={unit?.default_timezone ?? "UTC"}
+                onValueChange={setDefaultTimezone}
+                disabled={!isOwner}
+              >
+                <SelectTrigger className="w-56 shrink-0"><SelectValue /></SelectTrigger>
+                <SelectContent className="max-h-72">
+                  {timezones.top.map((tz) => (
+                    <SelectItem key={tz} value={tz}>{tz}</SelectItem>
+                  ))}
+                  <SelectSeparator />
+                  {timezones.rest.map((tz) => (
+                    <SelectItem key={tz} value={tz}>{tz}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
         </section>
 
@@ -149,34 +217,46 @@ function UnitSettingsPage() {
                 unitId={unitId}
                 inviterId={me}
                 trigger={
-                  <Button size="sm"><UserPlus className="h-4 w-4" /> Invite</Button>
+                  <Button size="sm"><UserPlus className="h-4 w-4" /> Add member</Button>
                 }
               />
             )}
           </div>
-          {isOwner && members.length <= 1 && (
-            <div className="mb-3 rounded-lg border border-dashed border-border bg-muted/30 p-4 text-sm text-muted-foreground">
-              You're the only member here. Tap <strong>Invite</strong> to add your partner.
-            </div>
-          )}
-          <div className="space-y-2">
-            {members.map((m) => (
-              <div key={m.user_id} className="flex items-center justify-between rounded-lg border border-border bg-card p-3">
-                <div>
-                  <div className="font-medium">{m.profiles?.display_name ?? m.profiles?.email}</div>
-                  <div className="text-xs text-muted-foreground">{m.profiles?.email}</div>
+
+          {membersLoading ? (
+            <p className="text-sm text-muted-foreground">Loading…</p>
+          ) : (
+            <>
+              {isOwner && members.length <= 1 && (
+                <div className="mb-3 rounded-lg border border-dashed border-border bg-muted/30 p-4 text-sm text-muted-foreground">
+                  You're the only member here. Tap <strong>Add member</strong> to add your partner.
                 </div>
-                <div className="flex items-center gap-2">
-                  <Badge variant={m.role === "owner" ? "default" : "secondary"}>{m.role}</Badge>
-                  {isOwner && m.user_id !== me && (
-                    <Button size="icon" variant="ghost" onClick={() => removeMember(m)}>
-                      <X className="h-4 w-4" />
-                    </Button>
-                  )}
-                </div>
+              )}
+              <div className="space-y-2">
+                {members.map((m) => (
+                  <div key={m.user_id} className="flex items-center justify-between rounded-lg border border-border bg-card p-3">
+                    <div className="min-w-0">
+                      <div className="font-medium truncate">
+                        {m.profile?.display_name ?? m.profile?.email ?? "Unknown"}
+                        {m.user_id === me && (
+                          <span className="ml-2 text-xs font-normal text-muted-foreground">(you)</span>
+                        )}
+                      </div>
+                      <div className="text-xs text-muted-foreground truncate">{m.profile?.email}</div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <Badge variant={m.role === "owner" ? "default" : "secondary"}>{m.role}</Badge>
+                      {isOwner && m.user_id !== me && (
+                        <Button size="icon" variant="ghost" onClick={() => removeMember(m)}>
+                          <X className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
+            </>
+          )}
         </section>
 
         {invites.length > 0 && (
