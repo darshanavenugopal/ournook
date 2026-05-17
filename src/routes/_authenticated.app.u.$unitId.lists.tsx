@@ -112,13 +112,58 @@ function ListCard({ list, unitId }: { list: List; unitId: string }) {
   };
 
   const remove = async (item: Item) => {
-    await supabase.from("list_items").delete().eq("id", item.id);
+    const snapshot = item;
+    const { data: u } = await supabase.auth.getUser();
+    if (!u.user) return;
+    const { error } = await supabase.from("list_items").delete().eq("id", item.id);
+    if (error) return toast.error(error.message);
     qc.invalidateQueries({ queryKey: ["list-items", list.id] });
+    toast(`Deleted "${snapshot.content}"`, {
+      action: {
+        label: "Undo",
+        onClick: async () => {
+          const { error: iErr } = await supabase.from("list_items").insert({
+            id: snapshot.id, list_id: snapshot.list_id, unit_id: unitId,
+            content: snapshot.content, checked: snapshot.checked,
+            created_by: u.user.id,
+          });
+          if (iErr) return toast.error(iErr.message);
+          qc.invalidateQueries({ queryKey: ["list-items", list.id] });
+        },
+      },
+    });
   };
 
   const deleteList = async () => {
-    if (!confirm(`Delete list "${list.title}"?`)) return;
-    await supabase.from("lists").delete().eq("id", list.id);
+    const { data: u } = await supabase.auth.getUser();
+    if (!u.user) return;
+    const uid = u.user.id;
+    // Snapshot the list + items so Undo can restore both.
+    const { data: snapItems } = await supabase
+      .from("list_items").select("*").eq("list_id", list.id);
+    const { error } = await supabase.from("lists").delete().eq("id", list.id);
+    if (error) return toast.error(error.message);
+    toast(`Deleted list "${list.title}"`, {
+      action: {
+        label: "Undo",
+        onClick: async () => {
+          const { error: lErr } = await supabase.from("lists").insert({
+            id: list.id, unit_id: unitId, title: list.title, created_by: uid,
+          });
+          if (lErr) return toast.error(lErr.message);
+          if (snapItems && snapItems.length > 0) {
+            await supabase.from("list_items").insert(
+              snapItems.map((i) => ({
+                id: i.id, list_id: i.list_id, unit_id: i.unit_id,
+                content: i.content, checked: i.checked, created_by: i.created_by ?? uid,
+              })),
+            );
+          }
+          qc.invalidateQueries({ queryKey: ["lists", unitId] });
+          qc.invalidateQueries({ queryKey: ["list-items", list.id] });
+        },
+      },
+    });
   };
 
   return (

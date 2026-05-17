@@ -58,6 +58,7 @@ export type Database = {
           amount: number
           created_at: string
           created_by: string
+          deleted_at: string | null
           description: string
           id: string
           paid_by: string
@@ -68,6 +69,7 @@ export type Database = {
           amount: number
           created_at?: string
           created_by: string
+          deleted_at?: string | null
           description: string
           id?: string
           paid_by: string
@@ -78,6 +80,7 @@ export type Database = {
           amount?: number
           created_at?: string
           created_by?: string
+          deleted_at?: string | null
           description?: string
           id?: string
           paid_by?: string
@@ -323,8 +326,33 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      accept_invite: { Args: { _invite_id: string }; Returns: undefined }
+      create_unit: {
+        Args: { _name: string }
+        Returns: {
+          created_at: string
+          created_by: string
+          id: string
+          name: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "units"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      invite_unit_names: {
+        Args: never
+        Returns: {
+          invite_id: string
+          unit_name: string
+        }[]
+      }
       is_unit_member: { Args: { _unit_id: string }; Returns: boolean }
       is_unit_owner: { Args: { _unit_id: string }; Returns: boolean }
+      restore_expense: { Args: { _id: string }; Returns: undefined }
+      soft_delete_expense: { Args: { _id: string }; Returns: undefined }
     }
     Enums: {
       unit_role: "owner" | "member"

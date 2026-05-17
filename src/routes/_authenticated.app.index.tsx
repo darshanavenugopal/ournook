@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useSessionUser } from "@/hooks/use-session-user";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -15,22 +16,12 @@ export const Route = createFileRoute("/_authenticated/app/")({
 });
 
 type Unit = { id: string; name: string; created_at: string };
-type Invite = { id: string; unit_id: string; email: string; units: { name: string } | null };
-
-function useUser() {
-  const [user, setUser] = useState<{ id: string; email: string } | null>(null);
-  useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => {
-      if (data.user) setUser({ id: data.user.id, email: data.user.email ?? "" });
-    });
-  }, []);
-  return user;
-}
+type Invite = { id: string; unit_id: string; email: string; unit_name: string };
 
 function UnitPicker() {
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const user = useUser();
+  const { user } = useSessionUser();
 
   const { data: units = [], isLoading } = useQuery({
     queryKey: ["my-units"],
@@ -52,12 +43,24 @@ function UnitPicker() {
     queryKey: ["my-invites", user?.email],
     enabled: !!user,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("unit_invites")
-        .select("id, unit_id, email, units(name)")
-        .eq("status", "pending");
-      if (error) throw error;
-      return data as unknown as Invite[];
+      // Two parallel reads: invite rows (RLS-allowed for the invitee)
+      // and unit names via SECURITY DEFINER RPC (units RLS blocks non-members).
+      const [inv, names] = await Promise.all([
+        supabase
+          .from("unit_invites")
+          .select("id, unit_id, email")
+          .eq("status", "pending"),
+        supabase.rpc("invite_unit_names"),
+      ]);
+      if (inv.error) throw inv.error;
+      if (names.error) throw names.error;
+      const nameById = new Map<string, string>(
+        (names.data ?? []).map((r: { invite_id: string; unit_name: string }) => [r.invite_id, r.unit_name]),
+      );
+      return (inv.data ?? []).map((i) => ({
+        id: i.id, unit_id: i.unit_id, email: i.email,
+        unit_name: nameById.get(i.id) ?? "a unit",
+      })) as Invite[];
     },
   });
 
@@ -67,47 +70,20 @@ function UnitPicker() {
   const createUnit = async () => {
     if (!newName.trim()) return;
     setCreating(true);
-
-    // Always read the freshest auth state right before the insert so
-    // created_by matches auth.uid() on the server (RLS WITH CHECK).
-    const { data: sessionData, error: sessErr } = await supabase.auth.getSession();
-    const session = sessionData?.session;
-    if (sessErr || !session?.user) {
-      setCreating(false);
-      toast.error("Your session expired. Please sign in again.");
-      navigate({ to: "/login" });
-      return;
-    }
-    const uid = session.user.id;
-
-    const { data: unit, error } = await supabase
-      .from("units")
-      .insert({ name: newName.trim(), created_by: uid })
-      .select()
-      .single();
-    if (error) {
-      setCreating(false);
-      return toast.error(error.message);
-    }
-    const { error: mErr } = await supabase
-      .from("unit_members")
-      .insert({ unit_id: unit.id, user_id: uid, role: "owner" });
+    const { data, error } = await supabase.rpc("create_unit", { _name: newName.trim() });
     setCreating(false);
-    if (mErr) return toast.error(mErr.message);
+    if (error) return toast.error(error.message);
+    const unit = data as Unit;
     setNewName("");
     qc.invalidateQueries({ queryKey: ["my-units"] });
     navigate({ to: "/app/u/$unitId", params: { unitId: unit.id } });
   };
 
   const acceptInvite = async (inv: Invite) => {
-    if (!user) return;
-    const { error } = await supabase
-      .from("unit_members")
-      .insert({ unit_id: inv.unit_id, user_id: user.id, role: "member" });
+    const { error } = await supabase.rpc("accept_invite", { _invite_id: inv.id });
     if (error) return toast.error(error.message);
-    await supabase.from("unit_invites").update({ status: "accepted" }).eq("id", inv.id);
     qc.invalidateQueries();
-    toast.success(`Joined ${inv.units?.name ?? "unit"}`);
+    toast.success(`Joined ${inv.unit_name}`);
   };
 
   const logout = async () => {
@@ -138,7 +114,7 @@ function UnitPicker() {
                 <div key={inv.id} className="flex items-center justify-between rounded-lg border border-border bg-card p-4">
                   <div className="flex items-center gap-3">
                     <Mail className="h-4 w-4 text-muted-foreground" />
-                    <span>You're invited to <strong>{inv.units?.name ?? "a unit"}</strong></span>
+                    <span>You're invited to <strong>{inv.unit_name}</strong></span>
                   </div>
                   <Button size="sm" onClick={() => acceptInvite(inv)}>Accept</Button>
                 </div>
