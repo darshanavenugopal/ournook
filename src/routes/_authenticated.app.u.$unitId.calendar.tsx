@@ -10,9 +10,9 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter,
 } from "@/components/ui/dialog";
 import { Calendar as BigCalendar, dateFnsLocalizer, type View } from "react-big-calendar";
-import { format, parse, startOfWeek, getDay } from "date-fns";
+import { format, parse, startOfWeek, getDay, isSameDay } from "date-fns";
 import { enUS } from "date-fns/locale";
-import { CalendarIcon, List as ListIcon, MapPin, Plus, Trash2, ArrowDownUp, Download, Share2 } from "lucide-react";
+import { CalendarIcon, CheckSquare, List as ListIcon, MapPin, Plus, Trash2, ArrowDownUp, Download, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { PlacesAutocomplete, type PlaceValue } from "@/components/places-autocomplete";
 import { eventToIcs, eventsToIcs, downloadIcs } from "@/lib/ics";
@@ -35,6 +35,18 @@ type EventRow = {
   all_day: boolean;
 };
 
+type ReminderRow = {
+  id: string;
+  title: string;
+  notes: string | null;
+  due_at: string | null;
+  completed_at: string | null;
+};
+
+type CalItem =
+  | { kind: "event"; id: string; title: string; start: Date; end: Date; allDay: boolean; resource: EventRow }
+  | { kind: "task"; id: string; title: string; start: Date; end: Date; allDay: boolean; resource: ReminderRow };
+
 const locales = { "en-US": enUS };
 const localizer = dateFnsLocalizer({ format, parse, startOfWeek, getDay, locales });
 
@@ -44,6 +56,7 @@ function CalendarPage() {
   const [mode, setMode] = useState<"list" | "calendar">("calendar");
   const [view, setView] = useState<View>("month");
   const [date, setDate] = useState(new Date());
+  const [selectedDay, setSelectedDay] = useState<Date | null>(null);
   const [sortDesc, setSortDesc] = useState(false);
   const [editing, setEditing] = useState<EventRow | null>(null);
   const [open, setOpen] = useState(false);
@@ -70,32 +83,72 @@ function CalendarPage() {
     },
   });
 
+  const { data: tasks = [] } = useQuery({
+    queryKey: ["calendar-tasks", unitId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("reminders")
+        .select("id, title, notes, due_at, completed_at")
+        .eq("unit_id", unitId)
+        .is("deleted_at", null)
+        .not("due_at", "is", null);
+      if (error) throw error;
+      return data as ReminderRow[];
+    },
+  });
+
   useEffect(() => {
     const ch = supabase
-      .channel(`unit-events:${unitId}`)
+      .channel(`unit-cal:${unitId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "events", filter: `unit_id=eq.${unitId}` },
         () => qc.invalidateQueries({ queryKey: ["events", unitId] }))
+      .on("postgres_changes", { event: "*", schema: "public", table: "reminders", filter: `unit_id=eq.${unitId}` },
+        () => qc.invalidateQueries({ queryKey: ["calendar-tasks", unitId] }))
       .subscribe();
     return () => { supabase.removeChannel(ch); };
   }, [unitId, qc]);
 
-  const calEvents = useMemo(
-    () => events.map((e) => ({
-      id: e.id, title: e.title,
+  const calItems: CalItem[] = useMemo(() => {
+    const evItems: CalItem[] = events.map((e) => ({
+      kind: "event", id: e.id, title: e.title,
       start: new Date(e.starts_at), end: new Date(e.ends_at),
       allDay: e.all_day, resource: e,
-    })),
-    [events],
-  );
+    }));
+    const taskItems: CalItem[] = tasks
+      .filter((t) => t.due_at)
+      .map((t) => {
+        const d = new Date(t.due_at as string);
+        return {
+          kind: "task", id: t.id,
+          title: `✓ ${t.title}${t.completed_at ? " (done)" : ""}`,
+          start: d, end: d, allDay: false, resource: t,
+        };
+      });
+    return [...evItems, ...taskItems];
+  }, [events, tasks]);
 
-  const sorted = useMemo(
-    () => [...events].sort((a, b) =>
-      sortDesc
-        ? +new Date(b.starts_at) - +new Date(a.starts_at)
-        : +new Date(a.starts_at) - +new Date(b.starts_at),
-    ),
-    [events, sortDesc],
-  );
+  // Date -> count of items, for badge in month cell header
+  const countsByDay = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const it of calItems) {
+      const key = format(it.start, "yyyy-MM-dd");
+      m.set(key, (m.get(key) ?? 0) + 1);
+    }
+    return m;
+  }, [calItems]);
+
+  const itemsForSelectedDay = useMemo(() => {
+    if (!selectedDay) return [];
+    return calItems
+      .filter((it) => isSameDay(it.start, selectedDay))
+      .sort((a, b) => +a.start - +b.start);
+  }, [calItems, selectedDay]);
+
+  const sortedList = useMemo(() => {
+    return [...calItems].sort((a, b) =>
+      sortDesc ? +b.start - +a.start : +a.start - +b.start,
+    );
+  }, [calItems, sortDesc]);
 
   const remove = async (e: EventRow) => {
     const { error } = await supabase.rpc("soft_delete_event", { _id: e.id });
@@ -122,6 +175,18 @@ function CalendarPage() {
 
   const shareOne = (e: EventRow) => {
     downloadIcs(e.title, eventToIcs(e));
+  };
+
+  const openItem = (it: CalItem) => {
+    if (it.kind === "event") {
+      setEditing(it.resource);
+      setOpen(true);
+    } else {
+      // Tasks are managed on Tasks tab; show a hint so the user knows where to edit.
+      toast(`Task: ${it.resource.title}`, {
+        description: "Edit this task on the Tasks tab.",
+      });
+    }
   };
 
   return (
@@ -157,59 +222,142 @@ function CalendarPage() {
       </div>
 
       {mode === "calendar" ? (
-        <div className="rounded-lg border border-border bg-card p-4" style={{ height: 640 }}>
-          <BigCalendar
-            localizer={localizer}
-            events={calEvents}
-            startAccessor="start"
-            endAccessor="end"
-            view={view}
-            onView={setView}
-            date={date}
-            onNavigate={setDate}
-            views={["month", "week", "day", "agenda"]}
-            onSelectEvent={(ev) => { setEditing(ev.resource as EventRow); setOpen(true); }}
-            style={{ height: "100%" }}
-          />
-        </div>
+        <>
+          <div className="rounded-lg border border-border bg-card p-4" style={{ height: 640 }}>
+            <BigCalendar
+              localizer={localizer}
+              events={calItems}
+              startAccessor="start"
+              endAccessor="end"
+              view={view}
+              onView={setView}
+              date={date}
+              onNavigate={setDate}
+              views={["month", "week", "day", "agenda"]}
+              onSelectEvent={(ev) => openItem(ev as CalItem)}
+              selectable
+              onSelectSlot={(slot) => setSelectedDay(slot.start as Date)}
+              onDrillDown={(d) => setSelectedDay(d)}
+              eventPropGetter={(ev) => {
+                const it = ev as CalItem;
+                if (it.kind === "task") {
+                  return { style: { backgroundColor: "hsl(var(--primary))", borderColor: "hsl(var(--primary))" } };
+                }
+                return {};
+              }}
+              components={{
+                month: {
+                  dateHeader: ({ date: d, label }: { date: Date; label: string }) => {
+                    const count = countsByDay.get(format(d, "yyyy-MM-dd")) ?? 0;
+                    const isSelected = selectedDay && isSameDay(d, selectedDay);
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedDay(d)}
+                        className={`inline-flex items-center gap-1 rounded px-1 ${isSelected ? "bg-primary text-primary-foreground" : ""}`}
+                      >
+                        <span>{label}</span>
+                        {count > 0 && (
+                          <span className="inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-none text-primary-foreground">
+                            {count}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  },
+                },
+              }}
+              style={{ height: "100%" }}
+            />
+          </div>
+
+          {selectedDay && (
+            <div className="rounded-lg border border-border bg-card p-4">
+              <div className="mb-2 flex items-center justify-between">
+                <div className="text-sm font-medium">
+                  {format(selectedDay, "EEEE, MMM d, yyyy")}
+                </div>
+                <Button variant="ghost" size="sm" onClick={() => setSelectedDay(null)}>Clear</Button>
+              </div>
+              {itemsForSelectedDay.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No events or tasks on this date.</p>
+              ) : (
+                <ul className="space-y-1.5">
+                  {itemsForSelectedDay.map((it) => (
+                    <li key={`${it.kind}-${it.id}`}>
+                      <button
+                        onClick={() => openItem(it)}
+                        className="w-full text-left rounded-md border border-border bg-background px-3 py-2 hover:border-primary/50 flex items-center gap-2"
+                      >
+                        {it.kind === "task" ? (
+                          <CheckSquare className="h-3.5 w-3.5 text-primary shrink-0" />
+                        ) : (
+                          <CalendarIcon className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                        )}
+                        <span className="flex-1 truncate text-sm">{it.title}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {it.allDay ? "All day" : format(it.start, "h:mm a")}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </>
       ) : (
         <div className="space-y-2">
-          {sorted.length === 0 ? (
+          {sortedList.length === 0 ? (
             <div className="rounded-lg border border-dashed border-border p-12 text-center">
               <CalendarIcon className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
-              <p className="text-muted-foreground">No events yet.</p>
+              <p className="text-muted-foreground">No events or tasks yet.</p>
             </div>
           ) : (
-            sorted.map((e) => (
+            sortedList.map((it) => (
               <button
-                key={e.id}
-                onClick={() => { setEditing(e); setOpen(true); }}
+                key={`${it.kind}-${it.id}`}
+                onClick={() => openItem(it)}
                 className="w-full text-left rounded-lg border border-border bg-card p-4 hover:border-primary/50 group"
               >
-                <div className="flex items-start justify-between">
-                  <div>
-                    <div className="font-medium">{e.title}</div>
-                    <div className="text-sm text-muted-foreground">
-                      {new Date(e.starts_at).toLocaleString()} → {new Date(e.ends_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 font-medium">
+                      {it.kind === "task" ? (
+                        <CheckSquare className="h-3.5 w-3.5 text-primary shrink-0" />
+                      ) : (
+                        <CalendarIcon className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                      )}
+                      <span className="truncate">{it.kind === "task" ? it.resource.title : it.resource.title}</span>
                     </div>
-                    {e.location_text && (
+                    <div className="text-sm text-muted-foreground">
+                      {it.kind === "event"
+                        ? `${new Date(it.resource.starts_at).toLocaleString()} → ${new Date(it.resource.ends_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+                        : `Due ${new Date(it.resource.due_at as string).toLocaleString()}${it.resource.completed_at ? " · done" : ""}`}
+                    </div>
+                    {it.kind === "event" && it.resource.location_text && (
                       <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-                        <MapPin className="h-3 w-3" /> {e.location_text}
+                        <MapPin className="h-3 w-3" /> {it.resource.location_text}
                       </div>
                     )}
-                    {e.description && (
-                      <div className="mt-1 text-sm text-muted-foreground whitespace-pre-wrap">{e.description}</div>
+                    {it.kind === "event" && it.resource.description && (
+                      <div className="mt-1 text-sm text-muted-foreground whitespace-pre-wrap">{it.resource.description}</div>
+                    )}
+                    {it.kind === "task" && it.resource.notes && (
+                      <div className="mt-1 text-sm text-muted-foreground whitespace-pre-wrap">{it.resource.notes}</div>
                     )}
                   </div>
-                  <span
-                    role="button"
-                    tabIndex={0}
-                    onClick={(ev) => { ev.stopPropagation(); remove(e); }}
-                    onKeyDown={(ev) => { if (ev.key === "Enter") { ev.stopPropagation(); remove(e); } }}
-                    className="opacity-0 group-hover:opacity-100 cursor-pointer p-2 -m-2 rounded hover:bg-muted"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </span>
+                  {it.kind === "event" && (
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      onClick={(ev) => { ev.stopPropagation(); remove(it.resource); }}
+                      onKeyDown={(ev) => { if (ev.key === "Enter") { ev.stopPropagation(); remove(it.resource); } }}
+                      className="opacity-0 group-hover:opacity-100 cursor-pointer p-2 -m-2 rounded hover:bg-muted shrink-0"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </span>
+                  )}
                 </div>
               </button>
             ))
