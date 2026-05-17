@@ -12,9 +12,10 @@ import {
 import { Calendar as BigCalendar, dateFnsLocalizer, type View } from "react-big-calendar";
 import { format, parse, startOfWeek, getDay } from "date-fns";
 import { enUS } from "date-fns/locale";
-import { CalendarIcon, List as ListIcon, MapPin, Plus, Trash2, ArrowDownUp } from "lucide-react";
+import { CalendarIcon, List as ListIcon, MapPin, Plus, Trash2, ArrowDownUp, Download, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { PlacesAutocomplete, type PlaceValue } from "@/components/places-autocomplete";
+import { eventToIcs, eventsToIcs, downloadIcs } from "@/lib/ics";
 import "react-big-calendar/lib/css/react-big-calendar.css";
 
 export const Route = createFileRoute("/_authenticated/app/u/$unitId/calendar")({
