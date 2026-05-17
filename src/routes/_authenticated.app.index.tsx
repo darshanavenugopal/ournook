@@ -5,17 +5,22 @@ import { supabase } from "@/integrations/supabase/client";
 import { useSessionUser } from "@/hooks/use-session-user";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { Plus, Users, LogOut, Mail } from "lucide-react";
+import { Plus, Users, LogOut, Mail, UserPlus, ArrowRight } from "lucide-react";
+import { CURRENCIES } from "@/lib/currencies";
 
 export const Route = createFileRoute("/_authenticated/app/")({
   component: UnitPicker,
 });
 
-type Unit = { id: string; name: string; created_at: string };
+type Unit = { id: string; name: string; created_at: string; default_currency?: string };
 type Invite = { id: string; unit_id: string; email: string; unit_name: string };
 
 function UnitPicker() {
@@ -43,13 +48,8 @@ function UnitPicker() {
     queryKey: ["my-invites", user?.email],
     enabled: !!user,
     queryFn: async () => {
-      // Two parallel reads: invite rows (RLS-allowed for the invitee)
-      // and unit names via SECURITY DEFINER RPC (units RLS blocks non-members).
       const [inv, names] = await Promise.all([
-        supabase
-          .from("unit_invites")
-          .select("id, unit_id, email")
-          .eq("status", "pending"),
+        supabase.from("unit_invites").select("id, unit_id, email").eq("status", "pending"),
         supabase.rpc("invite_unit_names"),
       ]);
       if (inv.error) throw inv.error;
@@ -66,17 +66,54 @@ function UnitPicker() {
 
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState("");
+  const [newCurrency, setNewCurrency] = useState("INR");
+  const [createOpen, setCreateOpen] = useState(false);
+
+  // Post-create invite modal state.
+  const [postInviteOpen, setPostInviteOpen] = useState(false);
+  const [createdUnit, setCreatedUnit] = useState<Unit | null>(null);
+  const [inviteEmail, setInviteEmail] = useState("");
 
   const createUnit = async () => {
     if (!newName.trim()) return;
     setCreating(true);
     const { data, error } = await supabase.rpc("create_unit", { _name: newName.trim() });
-    setCreating(false);
-    if (error) return toast.error(error.message);
+    if (error) { setCreating(false); return toast.error(error.message); }
     const unit = data as Unit;
-    setNewName("");
+
+    // Persist the default currency choice.
+    if (newCurrency !== "INR") {
+      await supabase.from("units").update({ default_currency: newCurrency }).eq("id", unit.id);
+    }
+
+    setCreating(false);
+    setNewName(""); setNewCurrency("INR"); setCreateOpen(false);
     qc.invalidateQueries({ queryKey: ["my-units"] });
-    navigate({ to: "/app/u/$unitId", params: { unitId: unit.id } });
+
+    // Open the invite step.
+    setCreatedUnit(unit);
+    setPostInviteOpen(true);
+  };
+
+  const sendPostCreateInvite = async () => {
+    if (!createdUnit || !user) return;
+    if (!inviteEmail.trim()) return;
+    const { error } = await supabase.from("unit_invites").insert({
+      unit_id: createdUnit.id,
+      email: inviteEmail.trim().toLowerCase(),
+      invited_by: user.id,
+    });
+    if (error) return toast.error(error.message);
+    toast.success(`Invited ${inviteEmail}.`);
+    setInviteEmail("");
+    setPostInviteOpen(false);
+    navigate({ to: "/app/u/$unitId", params: { unitId: createdUnit.id } });
+  };
+
+  const skipInvite = () => {
+    if (!createdUnit) return;
+    setPostInviteOpen(false);
+    navigate({ to: "/app/u/$unitId", params: { unitId: createdUnit.id } });
   };
 
   const acceptInvite = async (inv: Invite) => {
@@ -125,21 +162,37 @@ function UnitPicker() {
 
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-xl font-semibold">Your units</h2>
-          <Dialog>
+          <Dialog open={createOpen} onOpenChange={setCreateOpen}>
             <DialogTrigger asChild>
               <Button size="sm"><Plus className="h-4 w-4" /> New unit</Button>
             </DialogTrigger>
             <DialogContent>
               <DialogHeader><DialogTitle>Create a new unit</DialogTitle></DialogHeader>
-              <Input
-                placeholder="e.g. The Sharmas, Apt 4B, Roomies"
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && createUnit()}
-              />
+              <div className="space-y-3">
+                <div className="space-y-1.5">
+                  <Label>Unit name</Label>
+                  <Input
+                    placeholder="e.g. The Sharmas, Apt 4B, Roomies"
+                    value={newName}
+                    onChange={(e) => setNewName(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && createUnit()}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Default currency</Label>
+                  <Select value={newCurrency} onValueChange={setNewCurrency}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {CURRENCIES.map((c) => (
+                        <SelectItem key={c.code} value={c.code}>{c.code} — {c.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
               <DialogFooter>
                 <Button onClick={createUnit} disabled={creating || !newName.trim()}>
-                  Create
+                  Create unit
                 </Button>
               </DialogFooter>
             </DialogContent>
@@ -171,6 +224,36 @@ function UnitPicker() {
           </div>
         )}
       </main>
+
+      {/* Post-create invite step */}
+      <Dialog open={postInviteOpen} onOpenChange={(o) => { if (!o) skipInvite(); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Invite your partner to {createdUnit?.name}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label>Email</Label>
+            <Input
+              type="email"
+              placeholder="partner@example.com"
+              value={inviteEmail}
+              onChange={(e) => setInviteEmail(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && sendPostCreateInvite()}
+            />
+            <p className="text-xs text-muted-foreground">
+              They'll see the invite the next time they sign in with this email. You can also invite later from the Members tab.
+            </p>
+          </div>
+          <DialogFooter className="flex justify-between sm:justify-between">
+            <Button variant="ghost" onClick={skipInvite}>
+              Skip for now <ArrowRight className="h-4 w-4" />
+            </Button>
+            <Button onClick={sendPostCreateInvite} disabled={!inviteEmail.trim()}>
+              <UserPlus className="h-4 w-4" /> Send invite
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
