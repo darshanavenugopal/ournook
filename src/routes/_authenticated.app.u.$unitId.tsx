@@ -1,8 +1,10 @@
+import { useEffect, useState } from "react";
 import { createFileRoute, Link, Outlet, useParams, useLocation, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, LogOut } from "lucide-react";
+import { ArrowLeft, LogOut, UserPlus } from "lucide-react";
+import { InviteMemberDialog } from "@/components/invite-member-dialog";
 
 export const Route = createFileRoute("/_authenticated/app/u/$unitId")({
   component: UnitLayout,
@@ -21,6 +23,11 @@ function UnitLayout() {
   const location = useLocation();
   const navigate = useNavigate();
 
+  const [me, setMe] = useState<string | null>(null);
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => setMe(data.user?.id ?? null));
+  }, []);
+
   const { data: unit } = useQuery({
     queryKey: ["unit", unitId],
     queryFn: async () => {
@@ -30,6 +37,19 @@ function UnitLayout() {
       return data;
     },
   });
+
+  const { data: myRole } = useQuery({
+    queryKey: ["my-role", unitId, me],
+    enabled: !!me,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("unit_members").select("role")
+        .eq("unit_id", unitId).eq("user_id", me!).maybeSingle();
+      if (error) throw error;
+      return data?.role ?? null;
+    },
+  });
+  const isOwner = myRole === "owner";
 
   const logout = async () => {
     await supabase.auth.signOut();
@@ -46,9 +66,22 @@ function UnitLayout() {
             </Link>
             <div className="text-lg font-semibold">{unit?.name ?? "…"}</div>
           </div>
-          <Button variant="ghost" size="sm" onClick={logout}>
-            <LogOut className="h-4 w-4" />
-          </Button>
+          <div className="flex items-center gap-2">
+            {isOwner && (
+              <InviteMemberDialog
+                unitId={unitId}
+                inviterId={me}
+                trigger={
+                  <Button size="sm" variant="outline">
+                    <UserPlus className="h-4 w-4" /> Invite
+                  </Button>
+                }
+              />
+            )}
+            <Button variant="ghost" size="sm" onClick={logout}>
+              <LogOut className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
         <nav className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-4">
           {TABS.map((t) => {
