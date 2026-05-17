@@ -49,6 +49,7 @@ function ExpensesPage() {
         .from("expenses")
         .select("id, description, amount, paid_by, status, created_at, expense_splits(user_id, percentage)")
         .eq("unit_id", unitId)
+        .is("deleted_at", null)
         .order("created_at", { ascending: false });
       if (error) throw error;
       return data as unknown as Expense[];
@@ -77,10 +78,20 @@ function ExpensesPage() {
     await supabase.from("expenses").update({ status: "settled" }).eq("id", id);
     qc.invalidateQueries({ queryKey: ["expenses", unitId] });
   };
-  const remove = async (id: string) => {
-    if (!confirm("Delete this expense?")) return;
-    await supabase.from("expenses").delete().eq("id", id);
+  const remove = async (id: string, label: string) => {
+    const { error } = await supabase.rpc("soft_delete_expense", { _id: id });
+    if (error) return toast.error(error.message);
     qc.invalidateQueries({ queryKey: ["expenses", unitId] });
+    toast(`Deleted "${label}"`, {
+      action: {
+        label: "Undo",
+        onClick: async () => {
+          const { error: rErr } = await supabase.rpc("restore_expense", { _id: id });
+          if (rErr) return toast.error(rErr.message);
+          qc.invalidateQueries({ queryKey: ["expenses", unitId] });
+        },
+      },
+    });
   };
 
   return (
