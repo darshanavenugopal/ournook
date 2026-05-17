@@ -262,6 +262,7 @@ function UnitPicker() {
               </DialogFooter>
             </DialogContent>
           </Dialog>
+          </div>
         </div>
 
         {isLoading ? (
