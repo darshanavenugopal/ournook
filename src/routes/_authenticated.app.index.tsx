@@ -194,12 +194,39 @@ function UnitPicker() {
           </section>
         )}
 
-        <div className="mb-4 flex items-center justify-between">
+        <div className="mb-4 flex items-center justify-between gap-2">
           <h2 className="text-xl font-semibold">Your units</h2>
-          <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-            <DialogTrigger asChild>
-              <Button size="sm"><Plus className="h-4 w-4" /> New unit</Button>
-            </DialogTrigger>
+          <div className="flex items-center gap-2">
+            <Dialog open={codeOpen} onOpenChange={setCodeOpen}>
+              <DialogTrigger asChild>
+                <Button size="sm" variant="outline"><Ticket className="h-4 w-4" /> Have a code?</Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader><DialogTitle>Enter invite code</DialogTitle></DialogHeader>
+                <div className="space-y-2">
+                  <Label>Invite code</Label>
+                  <Input
+                    placeholder="Paste the code from your invite"
+                    value={code}
+                    onChange={(e) => setCode(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && submitCode()}
+                    className="font-mono"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Ask the person who invited you to share the link or the code shown in their invite dialog.
+                  </p>
+                </div>
+                <DialogFooter>
+                  <Button onClick={submitCode} disabled={redeeming || !code.trim()}>
+                    {redeeming ? "Joining…" : "Join unit"}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+            <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+              <DialogTrigger asChild>
+                <Button size="sm"><Plus className="h-4 w-4" /> New unit</Button>
+              </DialogTrigger>
             <DialogContent>
               <DialogHeader><DialogTitle>Create a new unit</DialogTitle></DialogHeader>
               <div className="space-y-3">
