@@ -113,6 +113,17 @@ function CalendarPage() {
     });
   };
 
+  const exportAll = () => {
+    if (events.length === 0) return toast.error("No events to export.");
+    const calName = unit?.name ? `${unit.name} Calendar` : "Calendar";
+    const ics = eventsToIcs(events, calName);
+    downloadIcs(`${unit?.name ?? "calendar"}.ics`, ics);
+  };
+
+  const shareOne = (e: EventRow) => {
+    downloadIcs(e.title, eventToIcs(e));
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -136,6 +147,9 @@ function CalendarPage() {
               <ArrowDownUp className="h-3.5 w-3.5" /> {sortDesc ? "Newest first" : "Oldest first"}
             </Button>
           )}
+          <Button variant="outline" size="sm" onClick={exportAll} title="Download an .ics file you can import into Google, Apple, Outlook…">
+            <Download className="h-3.5 w-3.5" /> Export
+          </Button>
           <Button onClick={() => { setEditing(null); setOpen(true); }}>
             <Plus className="h-4 w-4" /> New event
           </Button>
