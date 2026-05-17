@@ -17,7 +17,7 @@ export const Route = createFileRoute("/_authenticated/app/u/$unitId/members")({
 });
 
 type Member = {
-  user_id: string; role: string;
+  user_id: string; role: "owner" | "member";
   profiles: { display_name: string | null; email: string } | null;
 };
 type Invite = { id: string; email: string; status: string; created_at: string };
