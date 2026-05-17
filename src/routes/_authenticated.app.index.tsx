@@ -7,14 +7,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+  Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { Plus, Users, LogOut, Mail, UserPlus, ArrowRight } from "lucide-react";
-import { CURRENCIES } from "@/lib/currencies";
+import { TOP_CURRENCIES, REST_CURRENCIES } from "@/lib/currencies";
 
 export const Route = createFileRoute("/_authenticated/app/")({
   component: UnitPicker,
@@ -183,7 +183,11 @@ function UnitPicker() {
                   <Select value={newCurrency} onValueChange={setNewCurrency}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      {CURRENCIES.map((c) => (
+                      {TOP_CURRENCIES.map((c) => (
+                        <SelectItem key={c.code} value={c.code}>{c.code} — {c.name}</SelectItem>
+                      ))}
+                      <SelectSeparator />
+                      {REST_CURRENCIES.map((c) => (
                         <SelectItem key={c.code} value={c.code}>{c.code} — {c.name}</SelectItem>
                       ))}
                     </SelectContent>
