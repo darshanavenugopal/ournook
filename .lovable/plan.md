@@ -1,71 +1,37 @@
+## Diagnosis
 
-## Goal
+The invite flow is wired correctly:
 
-When a new user signs up with an email that has one or more pending unit invites, they should land directly inside those units — no "Accept" click required.
+- `src/routes/_authenticated.app.u.$unitId.members.tsx` renders an **Invite** button (top-right of the Members section) when the current user has `role = 'owner'` for the unit.
+- DB check confirms units created via `create_unit` correctly insert the creator into `unit_members` with `role = 'owner'`. The signed-in test account is an owner of "DarshAni".
+- RLS on `unit_invites` only allows owners to insert, which matches the UI gate.
 
-## Findings
+So the button exists and works — it's just **buried inside the Members tab**, and the tab bar isn't drawing attention to it. Likely the user navigated into a unit and didn't click "Members".
 
-1. **RLS gating (test 1) is already correct.** Every shared-data table (`lists`, `list_items`, `reminders`, `events`, `expenses`, `expense_splits`) uses `USING (is_unit_member(unit_id))` and the `units` / `unit_members` tables follow the same pattern. Non-members get zero rows back and cannot insert. No change needed.
+A secondary issue makes this worse: `/app/u/$unitId` has **no index route**. Landing on the unit URL renders an empty `<Outlet />` body under the tabs, so there's no visible call-to-action prompting the user toward Members.
 
-2. **Auto-join on signup (test 2) is missing.** Today:
-   - `handle_new_user` trigger only inserts into `profiles`.
-   - Invites sit in `unit_invites` with `status='pending'` until the invitee clicks Accept.
-   - The unit picker shows pending invites, but the user has to act on them.
+## Plan
 
-## Fix (one migration, no frontend changes)
+1. **Add a default redirect for `/app/u/$unitId`** → `/app/u/$unitId/lists` so the unit page never lands blank.
+   - New file: `src/routes/_authenticated.app.u.$unitId.index.tsx` with a `beforeLoad` that throws `redirect({ to: "/app/u/$unitId/lists", params: { unitId } })`.
 
-Extend `public.handle_new_user()` so that, in addition to inserting the profile, it accepts every pending invite matching the new user's email atomically:
+2. **Promote the invite action into the unit header** (always visible, not hidden inside a tab).
+   - In `_authenticated.app.u.$unitId.tsx`, add a small **"Invite"** button next to the unit name in the header.
+   - Visible only when the current user is an owner (fetch membership role alongside the unit query).
+   - Clicking it opens the same invite dialog as the Members tab — extract the existing dialog into a small shared component `src/components/invite-member-dialog.tsx` so both call sites share one source of truth.
 
-```sql
-CREATE OR REPLACE FUNCTION public.handle_new_user()
-RETURNS trigger
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-BEGIN
-  -- 1. Profile row
-  INSERT INTO public.profiles (id, email, display_name)
-  VALUES (
-    new.id,
-    new.email,
-    coalesce(new.raw_user_meta_data->>'display_name', split_part(new.email,'@',1))
-  )
-  ON CONFLICT (id) DO NOTHING;
+3. **Rename the tab** from "Members" to "Members" (keep label) but add a subtle "+ invite partner" hint as empty-state copy on the Members page when the unit only has one member — so a brand-new owner immediately sees the next step.
 
-  -- 2. Auto-join every pending invite for this email
-  INSERT INTO public.unit_members (unit_id, user_id, role)
-  SELECT i.unit_id, new.id, 'member'
-  FROM public.unit_invites i
-  WHERE i.status = 'pending'
-    AND lower(i.email) = lower(new.email)
-  ON CONFLICT DO NOTHING;
+4. **No DB or RLS changes.** Existing `create_unit` RPC and owner-only invite policy stay as-is.
 
-  UPDATE public.unit_invites
-  SET status = 'accepted'
-  WHERE status = 'pending'
-    AND lower(email) = lower(new.email);
+## Verification
 
-  RETURN new;
-END;
-$$;
-```
-
-Trigger on `auth.users` already invokes this function — no need to recreate it.
-
-### Notes
-- Idempotent: `ON CONFLICT DO NOTHING` covers the (unlikely) race where a user is invited twice.
-- Email matching is case-insensitive (`lower()`), same convention used everywhere else in the codebase.
-- The existing manual `accept_invite` RPC stays — it covers the case of an **existing** user who gets invited later. They still see the pending invite in the unit picker and click Accept.
-- No frontend changes. The unit picker will simply show no pending invites for newly-signed-up users because they're already members.
+- Sign in as the unit owner → land on `/app/u/<id>` → automatically redirected to `/lists`. The header now shows an **Invite** button at all times.
+- Click Invite from header → dialog opens, sending an invite writes to `unit_invites` (status `pending`).
+- Sign in as a non-owner member → header **Invite** button is hidden; Members tab also hides its Invite button (unchanged behavior).
+- Members tab with a single member shows the "Invite your partner" empty-state hint.
 
 ## Out of scope
 
-- Auto-accepting invites on each sign-in for pre-existing accounts (current manual flow is fine and avoids surprising users).
-- Email notifications to invitees (separate feature).
-
-## Verification after migration
-
-1. Owner of unit A invites `new@example.com` → row appears in `unit_invites` (pending).
-2. `new@example.com` signs up → user lands on `/app`, sees unit A in their list (no "Pending invites" section), invite row flipped to `accepted`.
-3. Non-member of unit B tries to read its events via direct Supabase call → returns zero rows (RLS).
+- Allowing non-owner members to invite (current product decision is owner-only; flag if you want this changed).
+- Email delivery of invites — invitees still see the invite on next sign-in via the unit picker.
