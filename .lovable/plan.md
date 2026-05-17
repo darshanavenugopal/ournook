@@ -1,37 +1,31 @@
-## Diagnosis
+## What I found
 
-The invite flow is wired correctly:
+The Expenses screen still uses the old member query:
 
-- `src/routes/_authenticated.app.u.$unitId.members.tsx` renders an **Invite** button (top-right of the Members section) when the current user has `role = 'owner'` for the unit.
-- DB check confirms units created via `create_unit` correctly insert the creator into `unit_members` with `role = 'owner'`. The signed-in test account is an owner of "DarshAni".
-- RLS on `unit_invites` only allows owners to insert, which matches the UI gate.
+```text
+unit_members.select("user_id, profiles(id, display_name, email)")
+```
 
-So the button exists and works — it's just **buried inside the Members tab**, and the tab bar isn't drawing attention to it. Likely the user navigated into a unit and didn't click "Members".
-
-A secondary issue makes this worse: `/app/u/$unitId` has **no index route**. Landing on the unit URL renders an empty `<Outlet />` body under the tabs, so there's no visible call-to-action prompting the user toward Members.
+That is the same pattern that previously broke Unit Settings. Because there is no declared database relationship between `unit_members.user_id` and `profiles.id`, the embedded `profiles(...)` data does not reliably load. As a result, the expense modal receives an empty/invalid members list, so **Paid by** and **Split (%)** do not show the unit members.
 
 ## Plan
 
-1. **Add a default redirect for `/app/u/$unitId`** → `/app/u/$unitId/lists` so the unit page never lands blank.
-   - New file: `src/routes/_authenticated.app.u.$unitId.index.tsx` with a `beforeLoad` that throws `redirect({ to: "/app/u/$unitId/lists", params: { unitId } })`.
+1. Update `src/routes/_authenticated.app.u.$unitId.expenses.tsx` to load members the same safer way as Unit Settings:
+   - Query `unit_members` for `user_id` and `role` by `unit_id`.
+   - Query `profiles` separately for those user IDs.
+   - Merge the results in code.
 
-2. **Promote the invite action into the unit header** (always visible, not hidden inside a tab).
-   - In `_authenticated.app.u.$unitId.tsx`, add a small **"Invite"** button next to the unit name in the header.
-   - Visible only when the current user is an owner (fetch membership role alongside the unit query).
-   - Clicking it opens the same invite dialog as the Members tab — extract the existing dialog into a small shared component `src/components/invite-member-dialog.tsx` so both call sites share one source of truth.
+2. Keep the current expense UI unchanged, but make the member labels robust:
+   - Prefer display name if present.
+   - Fall back to email.
+   - Fall back to `Member` only if profile data is missing.
 
-3. **Rename the tab** from "Members" to "Members" (keep label) but add a subtle "+ invite partner" hint as empty-state copy on the Members page when the unit only has one member — so a brand-new owner immediately sees the next step.
+3. Ensure the fixed member list drives all affected areas:
+   - **Paid by** dropdown.
+   - **Split (%)** rows.
+   - Balance cards.
+   - Existing expense “Paid by …” and split labels.
 
-4. **No DB or RLS changes.** Existing `create_unit` RPC and owner-only invite policy stay as-is.
+4. Add a small empty/loading guard in the Add expense dialog so the user is not shown a blank selector if members are still loading or unavailable.
 
-## Verification
-
-- Sign in as the unit owner → land on `/app/u/<id>` → automatically redirected to `/lists`. The header now shows an **Invite** button at all times.
-- Click Invite from header → dialog opens, sending an invite writes to `unit_invites` (status `pending`).
-- Sign in as a non-owner member → header **Invite** button is hidden; Members tab also hides its Invite button (unchanged behavior).
-- Members tab with a single member shows the "Invite your partner" empty-state hint.
-
-## Out of scope
-
-- Allowing non-owner members to invite (current product decision is owner-only; flag if you want this changed).
-- Email delivery of invites — invitees still see the invite on next sign-in via the unit picker.
+No database change is needed.
