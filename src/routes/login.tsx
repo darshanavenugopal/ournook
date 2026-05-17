@@ -1,22 +1,29 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute, redirect, useNavigate, useSearch, Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
+import { PENDING_INVITE_KEY, stashPendingInvite } from "@/lib/invite";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { toast } from "sonner";
 
-type LoginSearch = { redirect?: string };
+type LoginSearch = { redirect?: string; ref?: string };
 
 export const Route = createFileRoute("/login")({
   validateSearch: (search: Record<string, unknown>): LoginSearch => ({
     redirect: typeof search.redirect === "string" ? search.redirect : undefined,
+    ref: typeof search.ref === "string" ? search.ref : undefined,
   }),
   beforeLoad: async ({ search }) => {
+    // If a ref came in via the URL, stash it for post-signup redemption.
+    const s = search as LoginSearch;
+    if (s.ref && typeof window !== "undefined") {
+      try { localStorage.setItem("pending_invite_ref", s.ref); } catch { /* ignore */ }
+    }
     const { data } = await supabase.auth.getSession();
     if (data.session) {
-      throw redirect({ to: (search as LoginSearch).redirect ?? "/app" });
+      throw redirect({ to: s.redirect ?? "/app" });
     }
   },
   component: LoginPage,
@@ -31,7 +38,13 @@ function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [forgotOpen, setForgotOpen] = useState(false);
 
+  // Belt-and-braces: persist ref if user arrived via /login?ref=...
+  useEffect(() => {
+    if (search.ref) stashPendingInvite(search.ref);
+  }, [search.ref]);
+
   const redirectTarget = search.redirect ?? "/app";
+  const hasInvite = !!search.ref || (typeof window !== "undefined" && !!localStorage.getItem(PENDING_INVITE_KEY));
 
   const signIn = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -75,6 +88,11 @@ function LoginPage() {
         <Link to="/" className="mb-8 block text-center text-lg font-semibold text-foreground">
           Our Nook
         </Link>
+        {hasInvite && (
+          <div className="mb-4 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">
+            You've been invited to join a unit. Sign in or create an account to accept.
+          </div>
+        )}
         <Tabs defaultValue="signin">
           <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="signin">Sign in</TabsTrigger>

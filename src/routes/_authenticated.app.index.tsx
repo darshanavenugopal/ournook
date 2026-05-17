@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -13,8 +13,9 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { Plus, Users, LogOut, Mail, UserPlus, ArrowRight, Settings } from "lucide-react";
+import { Plus, Users, LogOut, Mail, UserPlus, ArrowRight, Settings, Ticket } from "lucide-react";
 import { TOP_CURRENCIES, REST_CURRENCIES } from "@/lib/currencies";
+import { clearPendingInvite, readPendingInvite, redeemInvite } from "@/lib/invite";
 
 export const Route = createFileRoute("/_authenticated/app/")({
   component: UnitPicker,
@@ -128,6 +129,39 @@ function UnitPicker() {
     navigate({ to: "/" });
   };
 
+  // Auto-redeem any pending invite token captured pre-signup.
+  useEffect(() => {
+    if (!user) return;
+    const token = readPendingInvite();
+    if (!token) return;
+    (async () => {
+      const unitId = await redeemInvite(token);
+      clearPendingInvite();
+      if (unitId) {
+        qc.invalidateQueries();
+        toast.success("Joined unit via invite link");
+        navigate({ to: "/app/u/$unitId", params: { unitId } });
+      }
+    })();
+  }, [user, qc, navigate]);
+
+  // Manual code entry
+  const [codeOpen, setCodeOpen] = useState(false);
+  const [code, setCode] = useState("");
+  const [redeeming, setRedeeming] = useState(false);
+  const submitCode = async () => {
+    const token = code.trim();
+    if (!token) return;
+    setRedeeming(true);
+    const unitId = await redeemInvite(token);
+    setRedeeming(false);
+    if (!unitId) return toast.error("That invite code isn't valid or has been used.");
+    setCode(""); setCodeOpen(false);
+    qc.invalidateQueries();
+    toast.success("Joined unit");
+    navigate({ to: "/app/u/$unitId", params: { unitId } });
+  };
+
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b border-border">
@@ -160,12 +194,39 @@ function UnitPicker() {
           </section>
         )}
 
-        <div className="mb-4 flex items-center justify-between">
+        <div className="mb-4 flex items-center justify-between gap-2">
           <h2 className="text-xl font-semibold">Your units</h2>
-          <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-            <DialogTrigger asChild>
-              <Button size="sm"><Plus className="h-4 w-4" /> New unit</Button>
-            </DialogTrigger>
+          <div className="flex items-center gap-2">
+            <Dialog open={codeOpen} onOpenChange={setCodeOpen}>
+              <DialogTrigger asChild>
+                <Button size="sm" variant="outline"><Ticket className="h-4 w-4" /> Have a code?</Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader><DialogTitle>Enter invite code</DialogTitle></DialogHeader>
+                <div className="space-y-2">
+                  <Label>Invite code</Label>
+                  <Input
+                    placeholder="Paste the code from your invite"
+                    value={code}
+                    onChange={(e) => setCode(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && submitCode()}
+                    className="font-mono"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Ask the person who invited you to share the link or the code shown in their invite dialog.
+                  </p>
+                </div>
+                <DialogFooter>
+                  <Button onClick={submitCode} disabled={redeeming || !code.trim()}>
+                    {redeeming ? "Joining…" : "Join unit"}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+            <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+              <DialogTrigger asChild>
+                <Button size="sm"><Plus className="h-4 w-4" /> New unit</Button>
+              </DialogTrigger>
             <DialogContent>
               <DialogHeader><DialogTitle>Create a new unit</DialogTitle></DialogHeader>
               <div className="space-y-3">
@@ -201,6 +262,7 @@ function UnitPicker() {
               </DialogFooter>
             </DialogContent>
           </Dialog>
+          </div>
         </div>
 
         {isLoading ? (
