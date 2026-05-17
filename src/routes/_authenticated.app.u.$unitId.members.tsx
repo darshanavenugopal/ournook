@@ -136,22 +136,20 @@ function MembersPage() {
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-sm font-medium text-muted-foreground">Members</h2>
           {isOwner && (
-            <Dialog open={open} onOpenChange={setOpen}>
-              <DialogTrigger asChild><Button size="sm"><UserPlus className="h-4 w-4" /> Invite</Button></DialogTrigger>
-              <DialogContent>
-                <DialogHeader><DialogTitle>Invite by email</DialogTitle></DialogHeader>
-                <div className="space-y-2">
-                  <Label>Email</Label>
-                  <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-                  <p className="text-xs text-muted-foreground">
-                    The person can accept this invite after they sign up or sign in with this email.
-                  </p>
-                </div>
-                <DialogFooter><Button onClick={invite}>Send invite</Button></DialogFooter>
-              </DialogContent>
-            </Dialog>
+            <InviteMemberDialog
+              unitId={unitId}
+              inviterId={me}
+              trigger={
+                <Button size="sm"><UserPlus className="h-4 w-4" /> Invite</Button>
+              }
+            />
           )}
         </div>
+        {isOwner && members.length <= 1 && (
+          <div className="mb-3 rounded-lg border border-dashed border-border bg-muted/30 p-4 text-sm text-muted-foreground">
+            You're the only member here. Tap <strong>Invite</strong> to add your partner.
+          </div>
+        )}
         <div className="space-y-2">
           {members.map((m) => (
             <div key={m.user_id} className="flex items-center justify-between rounded-lg border border-border bg-card p-3">
