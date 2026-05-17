@@ -8,16 +8,22 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { toast } from "sonner";
 
-type LoginSearch = { redirect?: string };
+type LoginSearch = { redirect?: string; ref?: string };
 
 export const Route = createFileRoute("/login")({
   validateSearch: (search: Record<string, unknown>): LoginSearch => ({
     redirect: typeof search.redirect === "string" ? search.redirect : undefined,
+    ref: typeof search.ref === "string" ? search.ref : undefined,
   }),
   beforeLoad: async ({ search }) => {
+    // If a ref came in via the URL, stash it for post-signup redemption.
+    const s = search as LoginSearch;
+    if (s.ref && typeof window !== "undefined") {
+      try { localStorage.setItem("pending_invite_ref", s.ref); } catch { /* ignore */ }
+    }
     const { data } = await supabase.auth.getSession();
     if (data.session) {
-      throw redirect({ to: (search as LoginSearch).redirect ?? "/app" });
+      throw redirect({ to: s.redirect ?? "/app" });
     }
   },
   component: LoginPage,
@@ -32,7 +38,13 @@ function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [forgotOpen, setForgotOpen] = useState(false);
 
+  // Belt-and-braces: persist ref if user arrived via /login?ref=...
+  useEffect(() => {
+    if (search.ref) stashPendingInvite(search.ref);
+  }, [search.ref]);
+
   const redirectTarget = search.redirect ?? "/app";
+  const hasInvite = !!search.ref || (typeof window !== "undefined" && !!localStorage.getItem(PENDING_INVITE_KEY));
 
   const signIn = async (e: React.FormEvent) => {
     e.preventDefault();
