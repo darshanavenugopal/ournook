@@ -7,10 +7,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter,
 } from "@/components/ui/dialog";
 import { Mail, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
+import { CURRENCIES } from "@/lib/currencies";
 
 export const Route = createFileRoute("/_authenticated/app/u/$unitId/members")({
   component: MembersPage,
@@ -27,6 +31,16 @@ function MembersPage() {
   const qc = useQueryClient();
   const [me, setMe] = useState<string | null>(null);
   useEffect(() => { supabase.auth.getUser().then(({ data }) => setMe(data.user?.id ?? null)); }, []);
+
+  const { data: unit } = useQuery({
+    queryKey: ["unit", unitId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("units").select("id, name, default_currency").eq("id", unitId).single();
+      if (error) throw error;
+      return data;
+    },
+  });
 
   const { data: members = [] } = useQuery({
     queryKey: ["members-detail", unitId],
@@ -96,8 +110,40 @@ function MembersPage() {
     });
   };
 
+  const setDefaultCurrency = async (code: string) => {
+    const { error } = await supabase.from("units").update({ default_currency: code }).eq("id", unitId);
+    if (error) return toast.error(error.message);
+    qc.invalidateQueries({ queryKey: ["unit", unitId] });
+    qc.invalidateQueries({ queryKey: ["unit-currency", unitId] });
+    toast.success(`Default currency set to ${code}`);
+  };
+
   return (
     <div className="space-y-8">
+      <section>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-sm font-medium text-muted-foreground">Unit settings</h2>
+        </div>
+        <div className="rounded-lg border border-border bg-card p-4 flex items-center justify-between">
+          <div>
+            <div className="font-medium">Default currency</div>
+            <div className="text-xs text-muted-foreground">Used as the default when adding expenses.</div>
+          </div>
+          <Select
+            value={unit?.default_currency ?? "INR"}
+            onValueChange={setDefaultCurrency}
+            disabled={!isOwner}
+          >
+            <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {CURRENCIES.map((c) => (
+                <SelectItem key={c.code} value={c.code}>{c.code} — {c.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </section>
+
       <section>
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-sm font-medium text-muted-foreground">Members</h2>

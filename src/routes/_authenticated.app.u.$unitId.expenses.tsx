@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { CURRENCIES, formatAmount } from "@/lib/currencies";
 
 export const Route = createFileRoute("/_authenticated/app/u/$unitId/expenses")({
   component: ExpensesPage,
@@ -22,13 +23,23 @@ type Member = { user_id: string; profiles: { id: string; display_name: string | 
 type Split = { user_id: string; percentage: number };
 type Expense = {
   id: string; description: string; amount: number; paid_by: string;
-  status: string; created_at: string;
+  status: string; created_at: string; currency: string;
   expense_splits: Split[];
 };
 
 function ExpensesPage() {
   const { unitId } = useParams({ from: "/_authenticated/app/u/$unitId/expenses" });
   const qc = useQueryClient();
+
+  const { data: unit } = useQuery({
+    queryKey: ["unit-currency", unitId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("units").select("default_currency").eq("id", unitId).single();
+      if (error) throw error;
+      return data as { default_currency: string };
+    },
+  });
 
   const { data: members = [] } = useQuery({
     queryKey: ["members", unitId],
@@ -47,7 +58,7 @@ function ExpensesPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("expenses")
-        .select("id, description, amount, paid_by, status, created_at, expense_splits(user_id, percentage)")
+        .select("id, description, amount, paid_by, status, created_at, currency, expense_splits(user_id, percentage)")
         .eq("unit_id", unitId)
         .is("deleted_at", null)
         .order("created_at", { ascending: false });
@@ -56,18 +67,25 @@ function ExpensesPage() {
     },
   });
 
-  const balances = useMemo(() => {
-    const map: Record<string, number> = {};
-    for (const m of members) map[m.user_id] = 0;
+  // Per-currency balances: { CURRENCY: { user_id: amount } }
+  const balancesByCurrency = useMemo(() => {
+    const out: Record<string, Record<string, number>> = {};
     for (const e of expenses) {
       if (e.status === "settled") continue;
-      map[e.paid_by] = (map[e.paid_by] ?? 0) + Number(e.amount);
+      const cur = e.currency || "INR";
+      if (!out[cur]) {
+        out[cur] = {};
+        for (const m of members) out[cur][m.user_id] = 0;
+      }
+      out[cur][e.paid_by] = (out[cur][e.paid_by] ?? 0) + Number(e.amount);
       for (const s of e.expense_splits) {
-        map[s.user_id] = (map[s.user_id] ?? 0) - Number(e.amount) * Number(s.percentage) / 100;
+        out[cur][s.user_id] = (out[cur][s.user_id] ?? 0) - Number(e.amount) * Number(s.percentage) / 100;
       }
     }
-    return map;
+    return out;
   }, [expenses, members]);
+
+  const currencies = Object.keys(balancesByCurrency);
 
   const nameOf = (uid: string) =>
     members.find((m) => m.user_id === uid)?.profiles?.display_name
@@ -78,6 +96,7 @@ function ExpensesPage() {
     await supabase.from("expenses").update({ status: "settled" }).eq("id", id);
     qc.invalidateQueries({ queryKey: ["expenses", unitId] });
   };
+
   const remove = async (id: string, label: string) => {
     const { error } = await supabase.rpc("soft_delete_expense", { _id: id });
     if (error) return toast.error(error.message);
@@ -97,27 +116,46 @@ function ExpensesPage() {
   return (
     <div className="space-y-6">
       <div className="rounded-lg border border-border bg-card p-5">
-        <h2 className="mb-3 text-sm font-medium text-muted-foreground">Balances (open)</h2>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {members.map((m) => {
-            const bal = balances[m.user_id] ?? 0;
-            return (
-              <div key={m.user_id} className="flex items-center justify-between rounded-md bg-background px-3 py-2">
-                <span>{m.profiles?.display_name ?? m.profiles?.email}</span>
-                <span className={`font-mono text-sm ${bal > 0.005 ? "text-emerald-600" : bal < -0.005 ? "text-rose-600" : "text-muted-foreground"}`}>
-                  {bal >= 0 ? "+" : ""}{bal.toFixed(2)}
-                </span>
+        <h2 className="mb-3 text-sm font-medium text-muted-foreground">
+          Balances (open) {currencies.length > 1 && <span className="ml-1">· {currencies.length} currencies</span>}
+        </h2>
+        {currencies.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No open expenses.</p>
+        ) : (
+          <div className="space-y-4">
+            {currencies.map((cur) => (
+              <div key={cur}>
+                {currencies.length > 1 && (
+                  <div className="mb-1 text-xs font-medium text-muted-foreground">{cur}</div>
+                )}
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {members.map((m) => {
+                    const bal = balancesByCurrency[cur][m.user_id] ?? 0;
+                    return (
+                      <div key={m.user_id} className="flex items-center justify-between rounded-md bg-background px-3 py-2">
+                        <span>{m.profiles?.display_name ?? m.profiles?.email}</span>
+                        <span className={`font-mono text-sm ${bal > 0.005 ? "text-emerald-600" : bal < -0.005 ? "text-rose-600" : "text-muted-foreground"}`}>
+                          {bal >= 0 ? "+" : ""}{formatAmount(bal, cur)}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
-            );
-          })}
-        </div>
+            ))}
+          </div>
+        )}
         <p className="mt-3 text-xs text-muted-foreground">
-          Positive = the unit owes you. Negative = you owe the unit.
+          Positive = the unit owes you. Negative = you owe the unit. No FX conversion — balances are tracked per currency.
         </p>
       </div>
 
       <div className="flex justify-end">
-        <AddExpenseDialog unitId={unitId} members={members} />
+        <AddExpenseDialog
+          unitId={unitId}
+          members={members}
+          defaultCurrency={unit?.default_currency ?? "INR"}
+        />
       </div>
 
       {expenses.length === 0 ? (
@@ -138,7 +176,7 @@ function ExpensesPage() {
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="font-mono">{Number(e.amount).toFixed(2)}</span>
+                  <span className="font-mono">{formatAmount(Number(e.amount), e.currency || "INR")}</span>
                   {e.status === "open" && (
                     <Button size="sm" variant="outline" onClick={() => settle(e.id)}>Settle</Button>
                   )}
@@ -155,11 +193,14 @@ function ExpensesPage() {
   );
 }
 
-function AddExpenseDialog({ unitId, members }: { unitId: string; members: Member[] }) {
+function AddExpenseDialog({
+  unitId, members, defaultCurrency,
+}: { unitId: string; members: Member[]; defaultCurrency: string }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
+  const [currency, setCurrency] = useState(defaultCurrency);
   const [paidBy, setPaidBy] = useState<string>("");
   const [splits, setSplits] = useState<Record<string, string>>({});
 
@@ -170,6 +211,7 @@ function AddExpenseDialog({ unitId, members }: { unitId: string; members: Member
     members.forEach((m) => (obj[m.user_id] = equal));
     setSplits(obj);
     setPaidBy(members[0].user_id);
+    setCurrency(defaultCurrency);
   };
 
   const total = Object.values(splits).reduce((a, b) => a + (Number(b) || 0), 0);
@@ -181,7 +223,7 @@ function AddExpenseDialog({ unitId, members }: { unitId: string; members: Member
     if (!u.user) return;
     const { data: exp, error } = await supabase.from("expenses").insert({
       unit_id: unitId, description: description.trim(), amount: Number(amount),
-      paid_by: paidBy, created_by: u.user.id,
+      paid_by: paidBy, created_by: u.user.id, currency,
     }).select().single();
     if (error) return toast.error(error.message);
     const rows = Object.entries(splits)
@@ -208,24 +250,35 @@ function AddExpenseDialog({ unitId, members }: { unitId: string; members: Member
             <Label>Description</Label>
             <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Groceries" />
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
+          <div className="grid grid-cols-3 gap-3">
+            <div className="space-y-1.5 col-span-2">
               <Label>Amount</Label>
               <Input type="number" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
             </div>
             <div className="space-y-1.5">
-              <Label>Paid by</Label>
-              <Select value={paidBy} onValueChange={setPaidBy}>
+              <Label>Currency</Label>
+              <Select value={currency} onValueChange={setCurrency}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {members.map((m) => (
-                    <SelectItem key={m.user_id} value={m.user_id}>
-                      {m.profiles?.display_name ?? m.profiles?.email}
-                    </SelectItem>
+                  {CURRENCIES.map((c) => (
+                    <SelectItem key={c.code} value={c.code}>{c.code}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label>Paid by</Label>
+            <Select value={paidBy} onValueChange={setPaidBy}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {members.map((m) => (
+                  <SelectItem key={m.user_id} value={m.user_id}>
+                    {m.profiles?.display_name ?? m.profiles?.email}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="space-y-2">
             <div className="flex items-center justify-between">

@@ -6,162 +6,200 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter,
 } from "@/components/ui/dialog";
-import { Plus, Trash2, Bell, Download } from "lucide-react";
+import { Plus, Trash2, CheckSquare } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/app/u/$unitId/reminders")({
-  component: RemindersPage,
+  component: TasksPage,
 });
 
-type Reminder = { id: string; title: string; notes: string | null; due_at: string | null; created_at: string };
+type Task = {
+  id: string;
+  title: string;
+  notes: string | null;
+  due_at: string | null;
+  created_at: string;
+  completed_at: string | null;
+  list_item_id: string | null;
+};
 
-function RemindersPage() {
+/** If user picks date only (no time), default to 8 AM local. */
+function combineDateTime(dateStr: string, timeStr: string): string | null {
+  if (!dateStr) return null;
+  const time = timeStr || "08:00";
+  // Treat as local time, then convert to ISO.
+  const d = new Date(`${dateStr}T${time}:00`);
+  if (isNaN(d.getTime())) return null;
+  return d.toISOString();
+}
+
+function TasksPage() {
   const { unitId } = useParams({ from: "/_authenticated/app/u/$unitId/reminders" });
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [notes, setNotes] = useState("");
-  const [dueAt, setDueAt] = useState("");
+  const [dueDate, setDueDate] = useState("");
+  const [dueTime, setDueTime] = useState("");
+  const [showCompleted, setShowCompleted] = useState(false);
 
-  const { data: reminders = [] } = useQuery({
+  const { data: tasks = [] } = useQuery({
     queryKey: ["reminders", unitId],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("reminders").select("*").eq("unit_id", unitId)
+        .is("deleted_at", null)
         .order("due_at", { ascending: true, nullsFirst: false });
       if (error) throw error;
-      return data as Reminder[];
+      return data as Task[];
     },
   });
+
+  const open_ = tasks.filter((t) => !t.completed_at);
+  const done = tasks.filter((t) => !!t.completed_at);
 
   const add = async () => {
     if (!title.trim()) return;
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) return;
+    const due_at = combineDateTime(dueDate, dueTime);
     const { error } = await supabase.from("reminders").insert({
       unit_id: unitId, title: title.trim(),
       notes: notes.trim() || null,
-      due_at: dueAt ? new Date(dueAt).toISOString() : null,
-      created_by: u.user.id,
+      due_at, created_by: u.user.id,
     });
     if (error) return toast.error(error.message);
-    setTitle(""); setNotes(""); setDueAt(""); setOpen(false);
+    setTitle(""); setNotes(""); setDueDate(""); setDueTime(""); setOpen(false);
     qc.invalidateQueries({ queryKey: ["reminders", unitId] });
   };
 
-  const remove = async (r: Reminder) => {
-    const { data: u } = await supabase.auth.getUser();
-    if (!u.user) return;
-    const uid = u.user.id;
-    const { error } = await supabase.from("reminders").delete().eq("id", r.id);
+  const toggleComplete = async (t: Task) => {
+    const completed = !t.completed_at;
+    const { error } = await supabase
+      .from("reminders")
+      .update({ completed_at: completed ? new Date().toISOString() : null })
+      .eq("id", t.id);
+    if (error) return toast.error(error.message);
+
+    // Mirror to list item if linked.
+    if (t.list_item_id) {
+      await supabase.from("list_items").update({ checked: completed }).eq("id", t.list_item_id);
+      qc.invalidateQueries({ queryKey: ["list-items"] });
+    }
+    qc.invalidateQueries({ queryKey: ["reminders", unitId] });
+  };
+
+  const remove = async (t: Task) => {
+    const { error } = await supabase.rpc("soft_delete_reminder", { _id: t.id });
     if (error) return toast.error(error.message);
     qc.invalidateQueries({ queryKey: ["reminders", unitId] });
-    toast(`Deleted "${r.title}"`, {
+    toast(`Deleted "${t.title}"`, {
       action: {
         label: "Undo",
         onClick: async () => {
-          const { error: iErr } = await supabase.from("reminders").insert({
-            id: r.id, unit_id: unitId, title: r.title,
-            notes: r.notes, due_at: r.due_at, created_by: uid,
-          });
-          if (iErr) return toast.error(iErr.message);
+          const { error: rErr } = await supabase.rpc("restore_reminder", { _id: t.id });
+          if (rErr) return toast.error(rErr.message);
           qc.invalidateQueries({ queryKey: ["reminders", unitId] });
         },
       },
     });
   };
 
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const toIcsDate = (d: Date) =>
-    `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}Z`;
-  const escapeIcs = (s: string) =>
-    s.replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;");
-
-  const downloadIcs = (r: Reminder) => {
-    const now = new Date();
-    const start = r.due_at ? new Date(r.due_at) : now;
-    const end = new Date(start.getTime() + 60 * 60 * 1000);
-    const lines = [
-      "BEGIN:VCALENDAR",
-      "VERSION:2.0",
-      "PRODID:-//Our Nook//Reminders//EN",
-      "CALSCALE:GREGORIAN",
-      "METHOD:PUBLISH",
-      "BEGIN:VEVENT",
-      `UID:${r.id}@ournook`,
-      `DTSTAMP:${toIcsDate(now)}`,
-      `DTSTART:${toIcsDate(start)}`,
-      `DTEND:${toIcsDate(end)}`,
-      `SUMMARY:${escapeIcs(r.title)}`,
-      ...(r.notes ? [`DESCRIPTION:${escapeIcs(r.notes)}`] : []),
-      "END:VEVENT",
-      "END:VCALENDAR",
-    ];
-    const blob = new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${r.title.replace(/[^a-z0-9]+/gi, "_") || "reminder"}.ics`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  };
-
   return (
     <div className="space-y-6">
       <div className="flex justify-end">
         <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild><Button><Plus className="h-4 w-4" /> Add reminder</Button></DialogTrigger>
+          <DialogTrigger asChild><Button><Plus className="h-4 w-4" /> Add task</Button></DialogTrigger>
           <DialogContent>
-            <DialogHeader><DialogTitle>New reminder</DialogTitle></DialogHeader>
+            <DialogHeader><DialogTitle>New task</DialogTitle></DialogHeader>
             <div className="space-y-3">
               <div className="space-y-1.5"><Label>Title</Label><Input value={title} onChange={(e) => setTitle(e.target.value)} /></div>
               <div className="space-y-1.5"><Label>Notes (optional)</Label><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
-              <div className="space-y-1.5"><Label>Due (optional)</Label><Input type="datetime-local" value={dueAt} onChange={(e) => setDueAt(e.target.value)} /></div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label>Due date (optional)</Label>
+                  <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Time (defaults 08:00)</Label>
+                  <Input type="time" value={dueTime} onChange={(e) => setDueTime(e.target.value)} disabled={!dueDate} />
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                A task with a date becomes a reminder. Without a time we'll default to 8 AM local.
+              </p>
             </div>
-            <DialogFooter><Button onClick={add}>Add</Button></DialogFooter>
+            <DialogFooter><Button onClick={add}>Add task</Button></DialogFooter>
           </DialogContent>
         </Dialog>
       </div>
 
-      {reminders.length === 0 ? (
+      {open_.length === 0 && done.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border p-12 text-center">
-          <Bell className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
-          <p className="text-muted-foreground">No reminders yet.</p>
+          <CheckSquare className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
+          <p className="text-muted-foreground">No tasks yet.</p>
         </div>
       ) : (
-        <div className="space-y-2">
-          {reminders.map((r) => (
-            <div key={r.id} className="flex items-start justify-between rounded-lg border border-border bg-card p-4">
-              <div>
-                <div className="font-medium">{r.title}</div>
-                {r.notes && <div className="text-sm text-muted-foreground whitespace-pre-wrap">{r.notes}</div>}
-                {r.due_at && (
-                  <div className="mt-1 text-xs text-muted-foreground">
-                    Due {new Date(r.due_at).toLocaleString()}
-                  </div>
-                )}
-              </div>
-              <div className="flex gap-1">
-                <Button size="icon" variant="ghost" onClick={() => downloadIcs(r)} title="Export to calendar (.ics)">
-                  <Download className="h-4 w-4" />
-                </Button>
-                <Button size="icon" variant="ghost" onClick={() => remove(r)}>
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+        <>
+          <section className="space-y-2">
+            <h2 className="text-sm font-medium text-muted-foreground">Open ({open_.length})</h2>
+            {open_.map((t) => <TaskRow key={t.id} task={t} onToggle={toggleComplete} onDelete={remove} />)}
+            {open_.length === 0 && <p className="text-sm text-muted-foreground">All done. 🎉</p>}
+          </section>
 
-      <p className="text-xs text-muted-foreground text-center">
-        Tap the download icon to add any reminder to Google, Apple, or Outlook calendars via .ics.
-      </p>
+          {done.length > 0 && (
+            <section className="space-y-2">
+              <button
+                onClick={() => setShowCompleted((s) => !s)}
+                className="text-sm font-medium text-muted-foreground hover:text-foreground"
+              >
+                {showCompleted ? "Hide" : "Show"} completed ({done.length})
+              </button>
+              {showCompleted && done.map((t) => <TaskRow key={t.id} task={t} onToggle={toggleComplete} onDelete={remove} />)}
+            </section>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function TaskRow({
+  task, onToggle, onDelete,
+}: {
+  task: Task;
+  onToggle: (t: Task) => void;
+  onDelete: (t: Task) => void;
+}) {
+  const done = !!task.completed_at;
+  return (
+    <div className="flex items-start justify-between rounded-lg border border-border bg-card p-4 group">
+      <div className="flex items-start gap-3 flex-1">
+        <Checkbox checked={done} onCheckedChange={() => onToggle(task)} className="mt-1" />
+        <div className="flex-1">
+          <div className={`font-medium ${done ? "line-through text-muted-foreground" : ""}`}>
+            {task.title}
+            {task.list_item_id && (
+              <span className="ml-2 text-[10px] uppercase tracking-wide text-muted-foreground">
+                · from list
+              </span>
+            )}
+          </div>
+          {task.notes && <div className="text-sm text-muted-foreground whitespace-pre-wrap">{task.notes}</div>}
+          {task.due_at && (
+            <div className="mt-1 text-xs text-muted-foreground">
+              Due {new Date(task.due_at).toLocaleString()}
+            </div>
+          )}
+        </div>
+      </div>
+      <Button size="icon" variant="ghost" onClick={() => onDelete(task)} className="opacity-0 group-hover:opacity-100">
+        <Trash2 className="h-4 w-4" />
+      </Button>
     </div>
   );
 }

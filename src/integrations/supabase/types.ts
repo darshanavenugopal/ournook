@@ -14,6 +14,63 @@ export type Database = {
   }
   public: {
     Tables: {
+      events: {
+        Row: {
+          all_day: boolean
+          created_at: string
+          created_by: string
+          deleted_at: string | null
+          description: string | null
+          ends_at: string
+          google_calendar_id: string | null
+          google_event_id: string | null
+          id: string
+          location_lat: number | null
+          location_lng: number | null
+          location_place_id: string | null
+          location_text: string | null
+          starts_at: string
+          title: string
+          unit_id: string
+        }
+        Insert: {
+          all_day?: boolean
+          created_at?: string
+          created_by: string
+          deleted_at?: string | null
+          description?: string | null
+          ends_at: string
+          google_calendar_id?: string | null
+          google_event_id?: string | null
+          id?: string
+          location_lat?: number | null
+          location_lng?: number | null
+          location_place_id?: string | null
+          location_text?: string | null
+          starts_at: string
+          title: string
+          unit_id: string
+        }
+        Update: {
+          all_day?: boolean
+          created_at?: string
+          created_by?: string
+          deleted_at?: string | null
+          description?: string | null
+          ends_at?: string
+          google_calendar_id?: string | null
+          google_event_id?: string | null
+          id?: string
+          location_lat?: number | null
+          location_lng?: number | null
+          location_place_id?: string | null
+          location_text?: string | null
+          starts_at?: string
+          title?: string
+          unit_id?: string
+        }
+        Relationships: []
+      }
       expense_splits: {
         Row: {
           expense_id: string
@@ -58,6 +115,7 @@ export type Database = {
           amount: number
           created_at: string
           created_by: string
+          currency: string
           deleted_at: string | null
           description: string
           id: string
@@ -69,6 +127,7 @@ export type Database = {
           amount: number
           created_at?: string
           created_by: string
+          currency?: string
           deleted_at?: string | null
           description: string
           id?: string
@@ -80,6 +139,7 @@ export type Database = {
           amount?: number
           created_at?: string
           created_by?: string
+          currency?: string
           deleted_at?: string | null
           description?: string
           id?: string
@@ -97,14 +157,46 @@ export type Database = {
           },
         ]
       }
+      google_oauth_tokens: {
+        Row: {
+          access_token: string | null
+          calendar_id: string | null
+          created_at: string
+          expires_at: string | null
+          refresh_token: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          access_token?: string | null
+          calendar_id?: string | null
+          created_at?: string
+          expires_at?: string | null
+          refresh_token: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          access_token?: string | null
+          calendar_id?: string | null
+          created_at?: string
+          expires_at?: string | null
+          refresh_token?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       list_items: {
         Row: {
           checked: boolean
           content: string
           created_at: string
           created_by: string
+          deleted_at: string | null
           id: string
           list_id: string
+          task_id: string | null
           unit_id: string
         }
         Insert: {
@@ -112,8 +204,10 @@ export type Database = {
           content: string
           created_at?: string
           created_by: string
+          deleted_at?: string | null
           id?: string
           list_id: string
+          task_id?: string | null
           unit_id: string
         }
         Update: {
@@ -121,8 +215,10 @@ export type Database = {
           content?: string
           created_at?: string
           created_by?: string
+          deleted_at?: string | null
           id?: string
           list_id?: string
+          task_id?: string | null
           unit_id?: string
         }
         Relationships: [
@@ -146,21 +242,27 @@ export type Database = {
         Row: {
           created_at: string
           created_by: string
+          deleted_at: string | null
           id: string
+          kind: string
           title: string
           unit_id: string
         }
         Insert: {
           created_at?: string
           created_by: string
+          deleted_at?: string | null
           id?: string
+          kind?: string
           title: string
           unit_id: string
         }
         Update: {
           created_at?: string
           created_by?: string
+          deleted_at?: string | null
           id?: string
+          kind?: string
           title?: string
           unit_id?: string
         }
@@ -197,28 +299,37 @@ export type Database = {
       }
       reminders: {
         Row: {
+          completed_at: string | null
           created_at: string
           created_by: string
+          deleted_at: string | null
           due_at: string | null
           id: string
+          list_item_id: string | null
           notes: string | null
           title: string
           unit_id: string
         }
         Insert: {
+          completed_at?: string | null
           created_at?: string
           created_by: string
+          deleted_at?: string | null
           due_at?: string | null
           id?: string
+          list_item_id?: string | null
           notes?: string | null
           title: string
           unit_id: string
         }
         Update: {
+          completed_at?: string | null
           created_at?: string
           created_by?: string
+          deleted_at?: string | null
           due_at?: string | null
           id?: string
+          list_item_id?: string | null
           notes?: string | null
           title?: string
           unit_id?: string
@@ -304,18 +415,21 @@ export type Database = {
         Row: {
           created_at: string
           created_by: string
+          default_currency: string
           id: string
           name: string
         }
         Insert: {
           created_at?: string
           created_by: string
+          default_currency?: string
           id?: string
           name: string
         }
         Update: {
           created_at?: string
           created_by?: string
+          default_currency?: string
           id?: string
           name?: string
         }
@@ -327,11 +441,16 @@ export type Database = {
     }
     Functions: {
       accept_invite: { Args: { _invite_id: string }; Returns: undefined }
+      convert_list_item_to_task: {
+        Args: { _due_at: string; _item_id: string }
+        Returns: string
+      }
       create_unit: {
         Args: { _name: string }
         Returns: {
           created_at: string
           created_by: string
+          default_currency: string
           id: string
           name: string
         }
@@ -351,8 +470,17 @@ export type Database = {
       }
       is_unit_member: { Args: { _unit_id: string }; Returns: boolean }
       is_unit_owner: { Args: { _unit_id: string }; Returns: boolean }
+      rename_list: { Args: { _id: string; _title: string }; Returns: undefined }
+      restore_event: { Args: { _id: string }; Returns: undefined }
       restore_expense: { Args: { _id: string }; Returns: undefined }
+      restore_list: { Args: { _id: string }; Returns: undefined }
+      restore_list_item: { Args: { _id: string }; Returns: undefined }
+      restore_reminder: { Args: { _id: string }; Returns: undefined }
+      soft_delete_event: { Args: { _id: string }; Returns: undefined }
       soft_delete_expense: { Args: { _id: string }; Returns: undefined }
+      soft_delete_list: { Args: { _id: string }; Returns: undefined }
+      soft_delete_list_item: { Args: { _id: string }; Returns: undefined }
+      soft_delete_reminder: { Args: { _id: string }; Returns: undefined }
     }
     Enums: {
       unit_role: "owner" | "member"

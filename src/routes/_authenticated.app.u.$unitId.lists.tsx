@@ -5,26 +5,49 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Plus, Trash2, ChevronRight, ChevronDown } from "lucide-react";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter,
+} from "@/components/ui/dialog";
+import {
+  Plus, Trash2, ChevronRight, ChevronDown, Pencil, ListChecks, Eye, ShoppingCart, List as ListIcon, CheckSquare,
+} from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/app/u/$unitId/lists")({
   component: ListsPage,
 });
 
-type List = { id: string; title: string; created_at: string };
-type Item = { id: string; list_id: string; content: string; checked: boolean; created_at: string };
+type List = { id: string; title: string; kind: string; created_at: string };
+type Item = { id: string; list_id: string; content: string; checked: boolean; created_at: string; task_id: string | null };
+
+const KIND_PRESETS = [
+  { value: "todo", label: "To-do", icon: ListChecks },
+  { value: "watchlist", label: "Watchlist", icon: Eye },
+  { value: "shopping", label: "Shopping", icon: ShoppingCart },
+] as const;
+
+function kindIcon(kind: string) {
+  const preset = KIND_PRESETS.find((k) => k.value === kind);
+  return preset?.icon ?? ListIcon;
+}
 
 function ListsPage() {
   const { unitId } = useParams({ from: "/_authenticated/app/u/$unitId/lists" });
   const qc = useQueryClient();
-  const [newListTitle, setNewListTitle] = useState("");
+  const [open, setOpen] = useState(false);
+  const [newTitle, setNewTitle] = useState("");
+  const [newKind, setNewKind] = useState<string>("todo");
+  const [customKind, setCustomKind] = useState("");
 
   const { data: lists = [] } = useQuery({
     queryKey: ["lists", unitId],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("lists").select("*").eq("unit_id", unitId)
+        .is("deleted_at", null)
         .order("created_at", { ascending: true });
       if (error) throw error;
       return data as List[];
@@ -33,7 +56,7 @@ function ListsPage() {
 
   useEffect(() => {
     const ch = supabase
-      .channel(`unit:${unitId}`)
+      .channel(`unit-lists:${unitId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "list_items", filter: `unit_id=eq.${unitId}` },
         () => qc.invalidateQueries({ queryKey: ["list-items"] }))
       .on("postgres_changes", { event: "*", schema: "public", table: "lists", filter: `unit_id=eq.${unitId}` },
@@ -43,28 +66,62 @@ function ListsPage() {
   }, [unitId, qc]);
 
   const createList = async () => {
-    if (!newListTitle.trim()) return;
+    if (!newTitle.trim()) return;
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) return;
+    const kind = newKind === "__custom" ? (customKind.trim() || "custom") : newKind;
     const { error } = await supabase.from("lists").insert({
-      unit_id: unitId, title: newListTitle.trim(), created_by: u.user.id,
+      unit_id: unitId, title: newTitle.trim(), kind, created_by: u.user.id,
     });
     if (error) return toast.error(error.message);
-    setNewListTitle("");
+    setNewTitle(""); setNewKind("todo"); setCustomKind(""); setOpen(false);
+    qc.invalidateQueries({ queryKey: ["lists", unitId] });
   };
 
   return (
     <div className="space-y-6">
-      <div className="flex gap-2">
-        <Input
-          placeholder="New list name…"
-          value={newListTitle}
-          onChange={(e) => setNewListTitle(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && createList()}
-        />
-        <Button onClick={createList} disabled={!newListTitle.trim()}>
-          <Plus className="h-4 w-4" /> Add list
-        </Button>
+      <div className="flex justify-end">
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogTrigger asChild>
+            <Button><Plus className="h-4 w-4" /> New list</Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader><DialogTitle>Create a list</DialogTitle></DialogHeader>
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium">List type</label>
+                <Select value={newKind} onValueChange={setNewKind}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {KIND_PRESETS.map((k) => (
+                      <SelectItem key={k.value} value={k.value}>{k.label}</SelectItem>
+                    ))}
+                    <SelectItem value="__custom">Custom…</SelectItem>
+                  </SelectContent>
+                </Select>
+                {newKind === "__custom" && (
+                  <Input
+                    placeholder="Custom type (e.g. Bucket list)"
+                    value={customKind}
+                    onChange={(e) => setCustomKind(e.target.value)}
+                  />
+                )}
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium">Name</label>
+                <Input
+                  placeholder="e.g. Weekend chores"
+                  value={newTitle}
+                  onChange={(e) => setNewTitle(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && createList()}
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button onClick={createList} disabled={!newTitle.trim()}>Create</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
 
       {lists.length === 0 ? (
@@ -82,12 +139,16 @@ function ListCard({ list, unitId }: { list: List; unitId: string }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(true);
   const [newItem, setNewItem] = useState("");
+  const [renaming, setRenaming] = useState(false);
+  const [titleDraft, setTitleDraft] = useState(list.title);
+  const Icon = kindIcon(list.kind);
 
   const { data: items = [] } = useQuery({
     queryKey: ["list-items", list.id],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("list_items").select("*").eq("list_id", list.id)
+        .is("deleted_at", null)
         .order("created_at", { ascending: true });
       if (error) throw error;
       return data as Item[];
@@ -112,73 +173,92 @@ function ListCard({ list, unitId }: { list: List; unitId: string }) {
   };
 
   const remove = async (item: Item) => {
-    const snapshot = item;
-    const { data: u } = await supabase.auth.getUser();
-    if (!u.user) return;
-    const { error } = await supabase.from("list_items").delete().eq("id", item.id);
+    const { error } = await supabase.rpc("soft_delete_list_item", { _id: item.id });
     if (error) return toast.error(error.message);
     qc.invalidateQueries({ queryKey: ["list-items", list.id] });
-    toast(`Deleted "${snapshot.content}"`, {
+    toast(`Deleted "${item.content}"`, {
       action: {
         label: "Undo",
         onClick: async () => {
-          const { error: iErr } = await supabase.from("list_items").insert({
-            id: snapshot.id, list_id: snapshot.list_id, unit_id: unitId,
-            content: snapshot.content, checked: snapshot.checked,
-            created_by: u.user.id,
-          });
-          if (iErr) return toast.error(iErr.message);
+          const { error: rErr } = await supabase.rpc("restore_list_item", { _id: item.id });
+          if (rErr) return toast.error(rErr.message);
           qc.invalidateQueries({ queryKey: ["list-items", list.id] });
         },
       },
     });
   };
 
-  const deleteList = async () => {
-    const { data: u } = await supabase.auth.getUser();
-    if (!u.user) return;
-    const uid = u.user.id;
-    // Snapshot the list + items so Undo can restore both.
-    const { data: snapItems } = await supabase
-      .from("list_items").select("*").eq("list_id", list.id);
-    const { error } = await supabase.from("lists").delete().eq("id", list.id);
+  const convertToTask = async (item: Item) => {
+    const { data, error } = await supabase.rpc("convert_list_item_to_task", {
+      _item_id: item.id, _due_at: null as unknown as string,
+    });
     if (error) return toast.error(error.message);
+    qc.invalidateQueries({ queryKey: ["list-items", list.id] });
+    qc.invalidateQueries({ queryKey: ["reminders", unitId] });
+    toast.success("Added to Tasks", { description: `Task id: ${String(data).slice(0, 8)}…` });
+  };
+
+  const deleteList = async () => {
+    const { error } = await supabase.rpc("soft_delete_list", { _id: list.id });
+    if (error) return toast.error(error.message);
+    qc.invalidateQueries({ queryKey: ["lists", unitId] });
     toast(`Deleted list "${list.title}"`, {
       action: {
         label: "Undo",
         onClick: async () => {
-          const { error: lErr } = await supabase.from("lists").insert({
-            id: list.id, unit_id: unitId, title: list.title, created_by: uid,
-          });
-          if (lErr) return toast.error(lErr.message);
-          if (snapItems && snapItems.length > 0) {
-            await supabase.from("list_items").insert(
-              snapItems.map((i) => ({
-                id: i.id, list_id: i.list_id, unit_id: i.unit_id,
-                content: i.content, checked: i.checked, created_by: i.created_by ?? uid,
-              })),
-            );
-          }
+          const { error: rErr } = await supabase.rpc("restore_list", { _id: list.id });
+          if (rErr) return toast.error(rErr.message);
           qc.invalidateQueries({ queryKey: ["lists", unitId] });
-          qc.invalidateQueries({ queryKey: ["list-items", list.id] });
         },
       },
     });
+  };
+
+  const saveRename = async () => {
+    if (!titleDraft.trim() || titleDraft.trim() === list.title) { setRenaming(false); return; }
+    const { error } = await supabase.rpc("rename_list", { _id: list.id, _title: titleDraft.trim() });
+    if (error) return toast.error(error.message);
+    setRenaming(false);
+    qc.invalidateQueries({ queryKey: ["lists", unitId] });
   };
 
   return (
     <div className="rounded-lg border border-border bg-card">
       <div className="flex items-center justify-between p-4">
-        <button onClick={() => setOpen((o) => !o)} className="flex items-center gap-2 font-medium">
+        <button onClick={() => setOpen((o) => !o)} className="flex items-center gap-2 font-medium flex-1 text-left">
           {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-          {list.title}
-          <span className="text-xs text-muted-foreground">
-            ({items.filter((i) => !i.checked).length} open)
-          </span>
+          <Icon className="h-4 w-4 text-muted-foreground" />
+          {renaming ? (
+            <Input
+              autoFocus
+              value={titleDraft}
+              onChange={(e) => setTitleDraft(e.target.value)}
+              onClick={(e) => e.stopPropagation()}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") { e.preventDefault(); saveRename(); }
+                if (e.key === "Escape") { setTitleDraft(list.title); setRenaming(false); }
+              }}
+              onBlur={saveRename}
+              className="h-7 max-w-[18rem]"
+            />
+          ) : (
+            <>
+              <span>{list.title}</span>
+              <span className="text-xs text-muted-foreground capitalize">· {list.kind}</span>
+              <span className="text-xs text-muted-foreground">
+                ({items.filter((i) => !i.checked).length} open)
+              </span>
+            </>
+          )}
         </button>
-        <Button variant="ghost" size="icon" onClick={deleteList}>
-          <Trash2 className="h-4 w-4" />
-        </Button>
+        <div className="flex gap-1">
+          <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); setTitleDraft(list.title); setRenaming(true); }}>
+            <Pencil className="h-4 w-4" />
+          </Button>
+          <Button variant="ghost" size="icon" onClick={deleteList}>
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        </div>
       </div>
       {open && (
         <div className="border-t border-border p-4 space-y-2">
@@ -188,6 +268,19 @@ function ListCard({ list, unitId }: { list: List; unitId: string }) {
               <span className={`flex-1 text-sm ${item.checked ? "line-through text-muted-foreground" : ""}`}>
                 {item.content}
               </span>
+              {list.kind === "todo" && !item.task_id && (
+                <Button
+                  variant="ghost" size="sm"
+                  className="opacity-0 group-hover:opacity-100 h-7"
+                  onClick={() => convertToTask(item)}
+                  title="Convert to task"
+                >
+                  <CheckSquare className="h-3.5 w-3.5" /> Task
+                </Button>
+              )}
+              {item.task_id && (
+                <span className="text-[10px] uppercase tracking-wide text-muted-foreground">Task</span>
+              )}
               <Button variant="ghost" size="icon" className="opacity-0 group-hover:opacity-100"
                 onClick={() => remove(item)}>
                 <Trash2 className="h-3.5 w-3.5" />
