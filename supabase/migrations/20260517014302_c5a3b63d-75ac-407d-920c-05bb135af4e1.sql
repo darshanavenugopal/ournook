@@ -1,0 +1,1 @@
+ALTER TABLE public.units ADD COLUMN IF NOT EXISTS default_timezone text NOT NULL DEFAULT 'UTC';

@@ -416,6 +416,7 @@ export type Database = {
           created_at: string
           created_by: string
           default_currency: string
+          default_timezone: string
           id: string
           name: string
         }
@@ -423,6 +424,7 @@ export type Database = {
           created_at?: string
           created_by: string
           default_currency?: string
+          default_timezone?: string
           id?: string
           name: string
         }
@@ -430,6 +432,7 @@ export type Database = {
           created_at?: string
           created_by?: string
           default_currency?: string
+          default_timezone?: string
           id?: string
           name?: string
         }
@@ -451,6 +454,7 @@ export type Database = {
           created_at: string
           created_by: string
           default_currency: string
+          default_timezone: string
           id: string
           name: string
         }
