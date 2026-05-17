@@ -16,6 +16,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedAppIndexRouteImport } from './routes/_authenticated.app.index'
 import { Route as AuthenticatedAppUUnitIdRouteImport } from './routes/_authenticated.app.u.$unitId'
 import { Route as AuthenticatedAppUUnitIdIndexRouteImport } from './routes/_authenticated.app.u.$unitId.index'
+import { Route as AuthenticatedAppUUnitIdSettingsRouteImport } from './routes/_authenticated.app.u.$unitId.settings'
 import { Route as AuthenticatedAppUUnitIdRemindersRouteImport } from './routes/_authenticated.app.u.$unitId.reminders'
 import { Route as AuthenticatedAppUUnitIdMembersRouteImport } from './routes/_authenticated.app.u.$unitId.members'
 import { Route as AuthenticatedAppUUnitIdListsRouteImport } from './routes/_authenticated.app.u.$unitId.lists'
@@ -55,6 +56,12 @@ const AuthenticatedAppUUnitIdIndexRoute =
   AuthenticatedAppUUnitIdIndexRouteImport.update({
     id: '/',
     path: '/',
+    getParentRoute: () => AuthenticatedAppUUnitIdRoute,
+  } as any)
+const AuthenticatedAppUUnitIdSettingsRoute =
+  AuthenticatedAppUUnitIdSettingsRouteImport.update({
+    id: '/settings',
+    path: '/settings',
     getParentRoute: () => AuthenticatedAppUUnitIdRoute,
   } as any)
 const AuthenticatedAppUUnitIdRemindersRoute =
@@ -99,6 +106,7 @@ export interface FileRoutesByFullPath {
   '/app/u/$unitId/lists': typeof AuthenticatedAppUUnitIdListsRoute
   '/app/u/$unitId/members': typeof AuthenticatedAppUUnitIdMembersRoute
   '/app/u/$unitId/reminders': typeof AuthenticatedAppUUnitIdRemindersRoute
+  '/app/u/$unitId/settings': typeof AuthenticatedAppUUnitIdSettingsRoute
   '/app/u/$unitId/': typeof AuthenticatedAppUUnitIdIndexRoute
 }
 export interface FileRoutesByTo {
@@ -111,6 +119,7 @@ export interface FileRoutesByTo {
   '/app/u/$unitId/lists': typeof AuthenticatedAppUUnitIdListsRoute
   '/app/u/$unitId/members': typeof AuthenticatedAppUUnitIdMembersRoute
   '/app/u/$unitId/reminders': typeof AuthenticatedAppUUnitIdRemindersRoute
+  '/app/u/$unitId/settings': typeof AuthenticatedAppUUnitIdSettingsRoute
   '/app/u/$unitId': typeof AuthenticatedAppUUnitIdIndexRoute
 }
 export interface FileRoutesById {
@@ -126,6 +135,7 @@ export interface FileRoutesById {
   '/_authenticated/app/u/$unitId/lists': typeof AuthenticatedAppUUnitIdListsRoute
   '/_authenticated/app/u/$unitId/members': typeof AuthenticatedAppUUnitIdMembersRoute
   '/_authenticated/app/u/$unitId/reminders': typeof AuthenticatedAppUUnitIdRemindersRoute
+  '/_authenticated/app/u/$unitId/settings': typeof AuthenticatedAppUUnitIdSettingsRoute
   '/_authenticated/app/u/$unitId/': typeof AuthenticatedAppUUnitIdIndexRoute
 }
 export interface FileRouteTypes {
@@ -141,6 +151,7 @@ export interface FileRouteTypes {
     | '/app/u/$unitId/lists'
     | '/app/u/$unitId/members'
     | '/app/u/$unitId/reminders'
+    | '/app/u/$unitId/settings'
     | '/app/u/$unitId/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -153,6 +164,7 @@ export interface FileRouteTypes {
     | '/app/u/$unitId/lists'
     | '/app/u/$unitId/members'
     | '/app/u/$unitId/reminders'
+    | '/app/u/$unitId/settings'
     | '/app/u/$unitId'
   id:
     | '__root__'
@@ -167,6 +179,7 @@ export interface FileRouteTypes {
     | '/_authenticated/app/u/$unitId/lists'
     | '/_authenticated/app/u/$unitId/members'
     | '/_authenticated/app/u/$unitId/reminders'
+    | '/_authenticated/app/u/$unitId/settings'
     | '/_authenticated/app/u/$unitId/'
   fileRoutesById: FileRoutesById
 }
@@ -228,6 +241,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppUUnitIdIndexRouteImport
       parentRoute: typeof AuthenticatedAppUUnitIdRoute
     }
+    '/_authenticated/app/u/$unitId/settings': {
+      id: '/_authenticated/app/u/$unitId/settings'
+      path: '/settings'
+      fullPath: '/app/u/$unitId/settings'
+      preLoaderRoute: typeof AuthenticatedAppUUnitIdSettingsRouteImport
+      parentRoute: typeof AuthenticatedAppUUnitIdRoute
+    }
     '/_authenticated/app/u/$unitId/reminders': {
       id: '/_authenticated/app/u/$unitId/reminders'
       path: '/reminders'
@@ -272,6 +292,7 @@ interface AuthenticatedAppUUnitIdRouteChildren {
   AuthenticatedAppUUnitIdListsRoute: typeof AuthenticatedAppUUnitIdListsRoute
   AuthenticatedAppUUnitIdMembersRoute: typeof AuthenticatedAppUUnitIdMembersRoute
   AuthenticatedAppUUnitIdRemindersRoute: typeof AuthenticatedAppUUnitIdRemindersRoute
+  AuthenticatedAppUUnitIdSettingsRoute: typeof AuthenticatedAppUUnitIdSettingsRoute
   AuthenticatedAppUUnitIdIndexRoute: typeof AuthenticatedAppUUnitIdIndexRoute
 }
 
@@ -283,6 +304,7 @@ const AuthenticatedAppUUnitIdRouteChildren: AuthenticatedAppUUnitIdRouteChildren
     AuthenticatedAppUUnitIdMembersRoute: AuthenticatedAppUUnitIdMembersRoute,
     AuthenticatedAppUUnitIdRemindersRoute:
       AuthenticatedAppUUnitIdRemindersRoute,
+    AuthenticatedAppUUnitIdSettingsRoute: AuthenticatedAppUUnitIdSettingsRoute,
     AuthenticatedAppUUnitIdIndexRoute: AuthenticatedAppUUnitIdIndexRoute,
   }
 

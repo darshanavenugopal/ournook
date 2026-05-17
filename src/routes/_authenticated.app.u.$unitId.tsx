@@ -1,10 +1,8 @@
-import { useEffect, useState } from "react";
 import { createFileRoute, Link, Outlet, useParams, useLocation, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, LogOut, UserPlus } from "lucide-react";
-import { InviteMemberDialog } from "@/components/invite-member-dialog";
+import { ArrowLeft, LogOut } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/app/u/$unitId")({
   component: UnitLayout,
@@ -15,18 +13,12 @@ const TABS = [
   { to: "/app/u/$unitId/calendar", label: "Calendar" },
   { to: "/app/u/$unitId/reminders", label: "Tasks" },
   { to: "/app/u/$unitId/expenses", label: "Expenses" },
-  { to: "/app/u/$unitId/members", label: "Members" },
 ] as const;
 
 function UnitLayout() {
   const { unitId } = useParams({ from: "/_authenticated/app/u/$unitId" });
   const location = useLocation();
   const navigate = useNavigate();
-
-  const [me, setMe] = useState<string | null>(null);
-  useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setMe(data.user?.id ?? null));
-  }, []);
 
   const { data: unit } = useQuery({
     queryKey: ["unit", unitId],
@@ -37,19 +29,6 @@ function UnitLayout() {
       return data;
     },
   });
-
-  const { data: myRole } = useQuery({
-    queryKey: ["my-role", unitId, me],
-    enabled: !!me,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("unit_members").select("role")
-        .eq("unit_id", unitId).eq("user_id", me!).maybeSingle();
-      if (error) throw error;
-      return data?.role ?? null;
-    },
-  });
-  const isOwner = myRole === "owner";
 
   const logout = async () => {
     await supabase.auth.signOut();
@@ -67,17 +46,6 @@ function UnitLayout() {
             <div className="text-lg font-semibold">{unit?.name ?? "…"}</div>
           </div>
           <div className="flex items-center gap-2">
-            {isOwner && (
-              <InviteMemberDialog
-                unitId={unitId}
-                inviterId={me}
-                trigger={
-                  <Button size="sm" variant="outline">
-                    <UserPlus className="h-4 w-4" /> Invite
-                  </Button>
-                }
-              />
-            )}
             <Button variant="ghost" size="sm" onClick={logout}>
               <LogOut className="h-4 w-4" />
             </Button>
