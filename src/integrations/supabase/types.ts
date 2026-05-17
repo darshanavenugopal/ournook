@@ -347,7 +347,7 @@ export type Database = {
       unit_invites: {
         Row: {
           created_at: string
-          email: string
+          email: string | null
           id: string
           invited_by: string
           status: string
@@ -355,7 +355,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
-          email: string
+          email?: string | null
           id?: string
           invited_by: string
           status?: string
@@ -363,7 +363,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
-          email?: string
+          email?: string | null
           id?: string
           invited_by?: string
           status?: string
@@ -444,6 +444,7 @@ export type Database = {
     }
     Functions: {
       accept_invite: { Args: { _invite_id: string }; Returns: undefined }
+      accept_invite_by_token: { Args: { _token: string }; Returns: string }
       convert_list_item_to_task: {
         Args: { _due_at: string; _item_id: string }
         Returns: string
