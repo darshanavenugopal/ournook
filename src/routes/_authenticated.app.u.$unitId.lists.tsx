@@ -190,7 +190,7 @@ function ListCard({ list, unitId }: { list: List; unitId: string }) {
 
   const convertToTask = async (item: Item) => {
     const { data, error } = await supabase.rpc("convert_list_item_to_task", {
-      _item_id: item.id, _due_at: null,
+      _item_id: item.id, _due_at: null as unknown as string,
     });
     if (error) return toast.error(error.message);
     qc.invalidateQueries({ queryKey: ["list-items", list.id] });

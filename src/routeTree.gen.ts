@@ -20,6 +20,7 @@ import { Route as AuthenticatedAppUUnitIdRemindersRouteImport } from './routes/_
 import { Route as AuthenticatedAppUUnitIdMembersRouteImport } from './routes/_authenticated.app.u.$unitId.members'
 import { Route as AuthenticatedAppUUnitIdListsRouteImport } from './routes/_authenticated.app.u.$unitId.lists'
 import { Route as AuthenticatedAppUUnitIdExpensesRouteImport } from './routes/_authenticated.app.u.$unitId.expenses'
+import { Route as AuthenticatedAppUUnitIdCalendarRouteImport } from './routes/_authenticated.app.u.$unitId.calendar'
 
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
@@ -80,6 +81,12 @@ const AuthenticatedAppUUnitIdExpensesRoute =
     path: '/expenses',
     getParentRoute: () => AuthenticatedAppUUnitIdRoute,
   } as any)
+const AuthenticatedAppUUnitIdCalendarRoute =
+  AuthenticatedAppUUnitIdCalendarRouteImport.update({
+    id: '/calendar',
+    path: '/calendar',
+    getParentRoute: () => AuthenticatedAppUUnitIdRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -87,6 +94,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/app/': typeof AuthenticatedAppIndexRoute
   '/app/u/$unitId': typeof AuthenticatedAppUUnitIdRouteWithChildren
+  '/app/u/$unitId/calendar': typeof AuthenticatedAppUUnitIdCalendarRoute
   '/app/u/$unitId/expenses': typeof AuthenticatedAppUUnitIdExpensesRoute
   '/app/u/$unitId/lists': typeof AuthenticatedAppUUnitIdListsRoute
   '/app/u/$unitId/members': typeof AuthenticatedAppUUnitIdMembersRoute
@@ -98,6 +106,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/app': typeof AuthenticatedAppIndexRoute
+  '/app/u/$unitId/calendar': typeof AuthenticatedAppUUnitIdCalendarRoute
   '/app/u/$unitId/expenses': typeof AuthenticatedAppUUnitIdExpensesRoute
   '/app/u/$unitId/lists': typeof AuthenticatedAppUUnitIdListsRoute
   '/app/u/$unitId/members': typeof AuthenticatedAppUUnitIdMembersRoute
@@ -112,6 +121,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/app/': typeof AuthenticatedAppIndexRoute
   '/_authenticated/app/u/$unitId': typeof AuthenticatedAppUUnitIdRouteWithChildren
+  '/_authenticated/app/u/$unitId/calendar': typeof AuthenticatedAppUUnitIdCalendarRoute
   '/_authenticated/app/u/$unitId/expenses': typeof AuthenticatedAppUUnitIdExpensesRoute
   '/_authenticated/app/u/$unitId/lists': typeof AuthenticatedAppUUnitIdListsRoute
   '/_authenticated/app/u/$unitId/members': typeof AuthenticatedAppUUnitIdMembersRoute
@@ -126,6 +136,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/app/'
     | '/app/u/$unitId'
+    | '/app/u/$unitId/calendar'
     | '/app/u/$unitId/expenses'
     | '/app/u/$unitId/lists'
     | '/app/u/$unitId/members'
@@ -137,6 +148,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/reset-password'
     | '/app'
+    | '/app/u/$unitId/calendar'
     | '/app/u/$unitId/expenses'
     | '/app/u/$unitId/lists'
     | '/app/u/$unitId/members'
@@ -150,6 +162,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/_authenticated/app/'
     | '/_authenticated/app/u/$unitId'
+    | '/_authenticated/app/u/$unitId/calendar'
     | '/_authenticated/app/u/$unitId/expenses'
     | '/_authenticated/app/u/$unitId/lists'
     | '/_authenticated/app/u/$unitId/members'
@@ -243,10 +256,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppUUnitIdExpensesRouteImport
       parentRoute: typeof AuthenticatedAppUUnitIdRoute
     }
+    '/_authenticated/app/u/$unitId/calendar': {
+      id: '/_authenticated/app/u/$unitId/calendar'
+      path: '/calendar'
+      fullPath: '/app/u/$unitId/calendar'
+      preLoaderRoute: typeof AuthenticatedAppUUnitIdCalendarRouteImport
+      parentRoute: typeof AuthenticatedAppUUnitIdRoute
+    }
   }
 }
 
 interface AuthenticatedAppUUnitIdRouteChildren {
+  AuthenticatedAppUUnitIdCalendarRoute: typeof AuthenticatedAppUUnitIdCalendarRoute
   AuthenticatedAppUUnitIdExpensesRoute: typeof AuthenticatedAppUUnitIdExpensesRoute
   AuthenticatedAppUUnitIdListsRoute: typeof AuthenticatedAppUUnitIdListsRoute
   AuthenticatedAppUUnitIdMembersRoute: typeof AuthenticatedAppUUnitIdMembersRoute
@@ -256,6 +277,7 @@ interface AuthenticatedAppUUnitIdRouteChildren {
 
 const AuthenticatedAppUUnitIdRouteChildren: AuthenticatedAppUUnitIdRouteChildren =
   {
+    AuthenticatedAppUUnitIdCalendarRoute: AuthenticatedAppUUnitIdCalendarRoute,
     AuthenticatedAppUUnitIdExpensesRoute: AuthenticatedAppUUnitIdExpensesRoute,
     AuthenticatedAppUUnitIdListsRoute: AuthenticatedAppUUnitIdListsRoute,
     AuthenticatedAppUUnitIdMembersRoute: AuthenticatedAppUUnitIdMembersRoute,
@@ -292,13 +314,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
