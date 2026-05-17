@@ -19,7 +19,8 @@ export const Route = createFileRoute("/_authenticated/app/u/$unitId/expenses")({
   component: ExpensesPage,
 });
 
-type Member = { user_id: string; profiles: { id: string; display_name: string | null; email: string } | null };
+type Profile = { id: string; display_name: string | null; email: string };
+type Member = { user_id: string; profile: Profile | null };
 type Split = { user_id: string; percentage: number };
 type Expense = {
   id: string; description: string; amount: number; paid_by: string;
@@ -44,12 +45,21 @@ function ExpensesPage() {
   const { data: members = [] } = useQuery({
     queryKey: ["members", unitId],
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data: rows, error } = await supabase
         .from("unit_members")
-        .select("user_id, profiles(id, display_name, email)")
+        .select("user_id")
         .eq("unit_id", unitId);
       if (error) throw error;
-      return data as unknown as Member[];
+      const memberRows = (rows ?? []) as { user_id: string }[];
+      if (memberRows.length === 0) return [] as Member[];
+      const ids = memberRows.map((r) => r.user_id);
+      const { data: profiles, error: pErr } = await supabase
+        .from("profiles")
+        .select("id, display_name, email")
+        .in("id", ids);
+      if (pErr) throw pErr;
+      const byId = new Map<string, Profile>((profiles ?? []).map((p) => [p.id, p as Profile]));
+      return memberRows.map((r) => ({ user_id: r.user_id, profile: byId.get(r.user_id) ?? null }));
     },
   });
 
@@ -88,8 +98,8 @@ function ExpensesPage() {
   const currencies = Object.keys(balancesByCurrency);
 
   const nameOf = (uid: string) =>
-    members.find((m) => m.user_id === uid)?.profiles?.display_name
-    ?? members.find((m) => m.user_id === uid)?.profiles?.email
+    members.find((m) => m.user_id === uid)?.profile?.display_name
+    ?? members.find((m) => m.user_id === uid)?.profile?.email
     ?? "Someone";
 
   const settle = async (id: string) => {
@@ -133,7 +143,7 @@ function ExpensesPage() {
                     const bal = balancesByCurrency[cur][m.user_id] ?? 0;
                     return (
                       <div key={m.user_id} className="flex items-center justify-between rounded-md bg-background px-3 py-2">
-                        <span>{m.profiles?.display_name ?? m.profiles?.email}</span>
+                        <span>{m.profile?.display_name ?? m.profile?.email}</span>
                         <span className={`font-mono text-sm ${bal > 0.005 ? "text-emerald-600" : bal < -0.005 ? "text-rose-600" : "text-muted-foreground"}`}>
                           {bal >= 0 ? "+" : ""}{formatAmount(bal, cur)}
                         </span>
@@ -278,7 +288,7 @@ function AddExpenseDialog({
               <SelectContent>
                 {members.map((m) => (
                   <SelectItem key={m.user_id} value={m.user_id}>
-                    {m.profiles?.display_name ?? m.profiles?.email}
+                    {m.profile?.display_name ?? m.profile?.email}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -291,7 +301,7 @@ function AddExpenseDialog({
             </div>
             {members.map((m) => (
               <div key={m.user_id} className="flex items-center gap-2">
-                <span className="flex-1 text-sm">{m.profiles?.display_name ?? m.profiles?.email}</span>
+                <span className="flex-1 text-sm">{m.profile?.display_name ?? m.profile?.email}</span>
                 <Input
                   type="number" step="0.01" className="w-24"
                   value={splits[m.user_id] ?? ""}
