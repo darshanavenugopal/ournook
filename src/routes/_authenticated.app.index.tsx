@@ -13,7 +13,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { Plus, Users, LogOut, Mail, UserPlus, ArrowRight } from "lucide-react";
+import { Plus, Users, LogOut, Mail, UserPlus, ArrowRight, Settings } from "lucide-react";
 import { TOP_CURRENCIES, REST_CURRENCIES } from "@/lib/currencies";
 
 export const Route = createFileRoute("/_authenticated/app/")({
@@ -213,17 +213,29 @@ function UnitPicker() {
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">
             {units.map((u) => (
-              <Link
+              <div
                 key={u.id}
-                to="/app/u/$unitId"
-                params={{ unitId: u.id }}
-                className="rounded-lg border border-border bg-card p-5 transition hover:border-primary/50"
+                className="relative rounded-lg border border-border bg-card transition hover:border-primary/50"
               >
-                <h3 className="font-medium">{u.name}</h3>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Since {new Date(u.created_at).toLocaleDateString()}
-                </p>
-              </Link>
+                <Link
+                  to="/app/u/$unitId"
+                  params={{ unitId: u.id }}
+                  className="block p-5 pr-12"
+                >
+                  <h3 className="font-medium">{u.name}</h3>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Since {new Date(u.created_at).toLocaleDateString()}
+                  </p>
+                </Link>
+                <Link
+                  to="/app/u/$unitId/settings"
+                  params={{ unitId: u.id }}
+                  aria-label={`${u.name} settings`}
+                  className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+                >
+                  <Settings className="h-4 w-4" />
+                </Link>
+              </div>
             ))}
           </div>
         )}
