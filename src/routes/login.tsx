@@ -101,8 +101,8 @@ function LoginPage() {
           </TabsList>
           <TabsContent value="signin">
             <form onSubmit={signIn} className="mt-6 space-y-4">
-              <Field id="si-email" label="Email" type="email" value={email} onChange={setEmail} />
-              <Field id="si-pwd" label="Password" type="password" value={password} onChange={setPassword} />
+              <Field id="si-email" label="Email" type="email" name="email" autoComplete="email" value={email} onChange={setEmail} />
+              <PwdField id="si-pwd" label="Password" name="password" autoComplete="current-password" value={password} onChange={setPassword} />
               <Button type="submit" disabled={loading} className="w-full">
                 {loading ? "Signing in…" : "Sign in"}
               </Button>
