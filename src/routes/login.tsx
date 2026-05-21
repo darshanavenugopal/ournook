@@ -132,9 +132,9 @@ function LoginPage() {
           </TabsContent>
           <TabsContent value="signup">
             <form onSubmit={signUp} className="mt-6 space-y-4">
-              <Field id="su-name" label="Your name" value={displayName} onChange={setDisplayName} />
-              <Field id="su-email" label="Email" type="email" value={email} onChange={setEmail} />
-              <Field id="su-pwd" label="Password" type="password" value={password} onChange={setPassword} />
+              <Field id="su-name" label="Your name" name="name" autoComplete="name" value={displayName} onChange={setDisplayName} />
+              <Field id="su-email" label="Email" type="email" name="email" autoComplete="email" value={email} onChange={setEmail} />
+              <PwdField id="su-pwd" label="Password" name="new-password" autoComplete="new-password" value={password} onChange={setPassword} />
               <Button type="submit" disabled={loading} className="w-full">
                 {loading ? "Creating…" : "Create account"}
               </Button>
@@ -142,6 +142,28 @@ function LoginPage() {
           </TabsContent>
         </Tabs>
       </div>
+    </div>
+  );
+}
+
+function Field({
+  id, label, type = "text", name, autoComplete, value, onChange,
+}: { id: string; label: string; type?: string; name?: string; autoComplete?: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <Input id={id} type={type} name={name} autoComplete={autoComplete} value={value} onChange={(e) => onChange(e.target.value)} required />
+    </div>
+  );
+}
+
+function PwdField({
+  id, label, name, autoComplete, value, onChange,
+}: { id: string; label: string; name?: string; autoComplete?: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <PasswordField id={id} name={name} autoComplete={autoComplete} value={value} onChange={(e) => onChange(e.target.value)} required />
     </div>
   );
 }
