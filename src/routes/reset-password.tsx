@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PasswordField } from "@/components/password-field";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/reset-password")({
@@ -50,8 +50,8 @@ function ResetPasswordPage() {
             <h1 className="text-xl font-semibold">Set a new password</h1>
             <div className="space-y-1.5">
               <Label htmlFor="new-pwd">New password</Label>
-              <Input id="new-pwd" type="password" value={password}
-                onChange={(e) => setPassword(e.target.value)} required minLength={6} />
+              <PasswordField id="new-pwd" name="new-password" autoComplete="new-password"
+                value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} />
             </div>
             <Button type="submit" disabled={loading} className="w-full">
               {loading ? "Saving…" : "Update password"}
