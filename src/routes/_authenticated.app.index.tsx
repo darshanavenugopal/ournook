@@ -37,11 +37,13 @@ function UnitPicker() {
         .select("unit:units(id, name, created_at)")
         .order("joined_at", { ascending: true });
       if (error) throw error;
-      return (data ?? [])
+      const mapped = (data ?? [])
         .map((r: { unit: Unit | Unit[] | null }) =>
           Array.isArray(r.unit) ? r.unit[0] : r.unit,
         )
         .filter(Boolean) as Unit[];
+      const seen = new Set<string>();
+      return mapped.filter((u) => (seen.has(u.id) ? false : (seen.add(u.id), true)));
     },
   });
 
@@ -52,9 +54,10 @@ function UnitPicker() {
       const [inv, names] = await Promise.all([
         supabase
           .from("unit_invites")
-          .select("id, unit_id, email")
+          .select("id, unit_id, email, created_at")
           .eq("status", "pending")
-          .ilike("email", user!.email),
+          .ilike("email", user!.email)
+          .order("created_at", { ascending: false }),
         supabase.rpc("invite_unit_names"),
       ]);
       if (inv.error) throw inv.error;
@@ -63,8 +66,10 @@ function UnitPicker() {
       const nameById = new Map<string, string>(
         (names.data ?? []).map((r: { invite_id: string; unit_name: string }) => [r.invite_id, r.unit_name]),
       );
+      const seenUnits = new Set<string>();
       return (inv.data ?? [])
         .filter((i) => !joinedUnitIds.has(i.unit_id))
+        .filter((i) => (seenUnits.has(i.unit_id) ? false : (seenUnits.add(i.unit_id), true)))
         .map((i) => ({
           id: i.id, unit_id: i.unit_id, email: i.email,
           unit_name: nameById.get(i.id) ?? "a unit",
