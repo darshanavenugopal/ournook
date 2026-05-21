@@ -13,9 +13,10 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { Plus, Users, LogOut, Mail, UserPlus, ArrowRight, Settings, Ticket } from "lucide-react";
+import { Plus, Users, LogOut, Mail, UserPlus, ArrowRight, Settings, Ticket, UserCog } from "lucide-react";
 import { TOP_CURRENCIES, REST_CURRENCIES } from "@/lib/currencies";
 import { clearPendingInvite, readPendingInvite, redeemInvite } from "@/lib/invite";
+import { useProfile } from "@/hooks/use-session-user";
 
 export const Route = createFileRoute("/_authenticated/app/")({
   component: UnitPicker,
@@ -28,6 +29,7 @@ function UnitPicker() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { user } = useSessionUser();
+  const { displayName } = useProfile();
 
   const { data: units = [], isLoading } = useQuery({
     queryKey: ["my-units"],
@@ -179,8 +181,15 @@ function UnitPicker() {
       <header className="border-b border-border">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-6 py-4">
           <div className="text-lg font-semibold">Our Nook</div>
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <span className="hidden sm:inline">{user?.email}</span>
+          <div className="flex items-center gap-1 text-sm text-muted-foreground">
+            <Link
+              to="/app/account"
+              className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 hover:bg-accent hover:text-accent-foreground"
+              aria-label="Account settings"
+            >
+              <UserCog className="h-4 w-4" />
+              <span className="hidden sm:inline max-w-[160px] truncate">{displayName || user?.email}</span>
+            </Link>
             <Button variant="ghost" size="sm" onClick={logout}>
               <LogOut className="h-4 w-4" /> Sign out
             </Button>
