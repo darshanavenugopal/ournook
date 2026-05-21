@@ -1,30 +1,54 @@
-## Your question: password attempt limits
+# Fix password reset & add Account Settings
 
-Lovable Cloud (Supabase Auth) does **not** lock a user account after N wrong passwords. There's no per-user lockout or cooldown built in. What it does enforce is an **IP-based rate limit on the token endpoint** — by default roughly **30 requests per 5 minutes per IP address**. Beyond that the API returns HTTP 429 until the window resets. This is a platform-level setting, not something we configure in code.
+## Part 1 — Fix "Forgot password"
 
-If you want a stricter policy (e.g. lock a user after 5 wrong attempts for 15 minutes), that would need custom logic (tracking attempts in a table + a server function gating sign-in). Let me know if you'd like that — it's out of scope for this plan unless you say so.
+The frontend flow already calls `resetPasswordForEmail` with a redirect to `/reset-password`, and the `/reset-password` route exists. The most common reasons users don't get "next steps" are auth-config related, not code:
 
-## Changes to implement
+1. **Verify Supabase Auth redirect allow list** includes both `https://ournook.lovable.app/reset-password` and the preview URL `https://id-preview--…lovable.app/reset-password`. Without this, Supabase silently strips the `redirectTo` and the link sends users to the Site URL with no recovery token — so the reset form never appears.
+2. **Verify Site URL** is set to `https://ournook.lovable.app`.
+3. **Confirm auth emails are being sent.** Right now the project uses Supabase's default sender. If emails aren't arriving, scaffold Lovable auth email templates so password-reset emails go through the project's verified domain.
 
-### 1. Show/hide password toggle
-Add an eye / eye-off icon button inside every password field. Clicking it toggles `type` between `password` and `text`.
+I'll inspect/fix the auth redirect config and confirm email delivery. If emails aren't reaching the inbox I'll set up branded auth email templates (one-time setup).
 
-Affected forms:
-- `src/routes/login.tsx` — Sign in password, Create account password
-- `src/routes/reset-password.tsx` — New password (and confirm, if present)
+**Small UX polish in code:**
+- In the sign-in tab, when the user clicks "Forgot password?" but the email field is empty, focus the email field instead of just showing a toast.
+- After `resetPasswordForEmail` succeeds, show a clearer message: "If an account exists for that email, you'll get a reset link within a minute. Check spam too."
+- On the `/reset-password` page, if the user lands there without a recovery session (e.g. expired link), show a friendly "Link expired — request a new reset email" with a button back to login, instead of the indefinite "Verifying recovery link…" spinner.
 
-Approach: introduce a small `PasswordField` component (in `src/components/password-field.tsx`) that wraps `Input` + a `Button variant="ghost" size="icon"` with Lucide `Eye` / `EyeOff`. Reuse it in both routes. Uses semantic tokens (`text-muted-foreground`) — no custom colors.
+## Part 2 — Header: show name + Account Settings icon
 
-### 2. Prompt browsers to save the password
-Browsers (Chrome, Safari, 1Password, etc.) trigger the "Save password?" prompt when forms expose the right `autocomplete` attributes and inputs have stable `name`s. Today the fields don't set these.
+In `src/routes/_authenticated.app.index.tsx` header (and the matching header in `src/routes/_authenticated.app.u.$unitId.tsx` if present), replace the plain email text with:
 
-Add to the existing forms:
-- Email input → `name="email"` `autocomplete="email"`
-- Sign-in password → `name="password"` `autocomplete="current-password"`
-- Sign-up password → `name="new-password"` `autocomplete="new-password"`
-- Reset-password new password → `name="new-password"` `autocomplete="new-password"`
-- Display name → `name="name"` `autocomplete="name"`
+- The user's display name (fallback to email prefix if no name) — clickable, navigates to `/app/account`.
+- A `Settings` (gear) icon button beside it, also linking to `/app/account`.
+- Keep "Sign out" button.
 
-The new `PasswordField` will forward an `autoComplete` prop so each usage picks the right value. The shared `Field` helper in `login.tsx` will also gain `name` / `autoComplete` props.
+Fetch the display name from the `profiles` table via the existing `useSessionUser` hook (extend it to also return `display_name`) or a small `useProfile` hook.
 
-No DB, RLS, or backend changes. Pure frontend.
+## Part 3 — Account Settings page
+
+Create `src/routes/_authenticated.app.account.tsx` with three fields:
+
+1. **Name** (editable). Saves via `update profiles set display_name=… where id=auth.uid()`. Inline "Edit / Save / Cancel" pattern.
+2. **Email** (read-only, muted styling, no edit affordance). Pulled from session.
+3. **Password** (masked, editable). Shows as `••••••••` with a "Change password" button. Clicking it expands an inline form:
+   - New password (uses the existing `PasswordField` component with show/hide eye toggle)
+   - Confirm new password
+   - Validation: min 8 chars, must match confirm
+   - On save: `supabase.auth.updateUser({ password })`
+   - Toast on success/error, then collapse the form
+
+Note on "View Password": Supabase never returns the current password (it's hashed) — no system can show an existing password. The standard, secure pattern is what we already have: a show/hide toggle while typing a *new* password. I'll make this clear in the UI copy ("Your current password can't be displayed. Set a new one below.").
+
+A back arrow returns to `/app`.
+
+## Technical details
+
+- New route file: `src/routes/_authenticated.app.account.tsx` (TanStack flat naming, sits under the existing `_authenticated` layout — auth gate handled).
+- Update `src/hooks/use-session-user.ts` to also fetch `profiles.display_name` (single query, cached), OR add a small `useProfile()` hook that wraps `useQuery`.
+- Edit `src/routes/_authenticated.app.index.tsx` header block (lines 179–189) to use the new name + Settings icon link.
+- Edit `src/routes/_authenticated.app.u.$unitId.tsx` similarly if it has a user-email header.
+- Edit `src/routes/login.tsx` `sendReset` for clearer copy + empty-email focus.
+- Edit `src/routes/reset-password.tsx` to show an "expired link" state after a short timeout if no `PASSWORD_RECOVERY`/`SIGNED_IN` event fires.
+- Verify Supabase auth `site_url` and `additional_redirect_urls` via the migration/config path; scaffold auth email templates if delivery is the actual blocker.
+- No DB schema changes. RLS on `profiles` already allows self-update.
