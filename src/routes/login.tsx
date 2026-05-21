@@ -74,13 +74,17 @@ function LoginPage() {
   };
 
   const sendReset = async () => {
-    if (!email) return toast.error("Enter your email above first.");
+    if (!email) {
+      toast.error("Enter your email above first.");
+      document.getElementById("si-email")?.focus();
+      return;
+    }
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: `${window.location.origin}/reset-password`,
     });
     if (error) return toast.error(error.message);
     setForgotOpen(false);
-    toast.success("Check your email for a reset link.");
+    toast.success("If an account exists for that email, a reset link is on the way. Check your inbox (and spam) within a minute.");
   };
 
   return (
