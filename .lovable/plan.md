@@ -1,31 +1,30 @@
-## What I found
+## Current security posture
 
-The Expenses screen still uses the old member query:
+**Unit data isolation — confirmed correct.** Every shared table is protected by RLS keyed off `is_unit_member(unit_id)`:
 
-```text
-unit_members.select("user_id, profiles(id, display_name, email)")
-```
+| Table | Policy |
+|---|---|
+| `units` | read/update/delete restricted to members / owners |
+| `unit_members` | read members only; insert/delete owner-only (the dangerous self-insert policy was removed in the last migration) |
+| `unit_invites` | read limited to unit members or the invited email (the public "pending" read clause was removed) |
+| `events`, `reminders`, `lists`, `list_items`, `expenses`, `expense_splits` | `USING (is_unit_member(unit_id))` for both read and write |
+| `profiles` | self-read + fellow-unit-member read only |
+| `google_oauth_tokens` | self only |
+| `realtime.messages` | restricted to `unit:<unit_id>` topics for members (added in last migration) |
 
-That is the same pattern that previously broke Unit Settings. Because there is no declared database relationship between `unit_members.user_id` and `profiles.id`, the embedded `profiles(...)` data does not reliably load. As a result, the expense modal receives an empty/invalid members list, so **Paid by** and **Split (%)** do not show the unit members.
+A user can only see / mutate data for units they are an active member of. Non-members get zero rows. Removed members lose access immediately because the check is live.
+
+## What's still showing
+
+The **3 error-level findings** in the security panel (realtime, self-insert escalation, public invite reads) were all addressed in the last migration — the panel is showing a **stale scan**. Step 1 below re-runs it so the panel clears.
+
+The **2 warning-level findings** (`SECURITY DEFINER` functions callable by signed-in users) are **intentional and required**. Functions like `create_unit`, `accept_invite_by_token`, `accept_invite`, `is_unit_member`, the soft-delete/restore helpers, etc. *must* be callable by authenticated users — that's the whole point. Each one re-validates `auth.uid()` and membership/ownership inside the function body before doing anything. Revoking EXECUTE would break unit creation, invite acceptance, and every RLS policy that calls `is_unit_member`.
 
 ## Plan
 
-1. Update `src/routes/_authenticated.app.u.$unitId.expenses.tsx` to load members the same safer way as Unit Settings:
-   - Query `unit_members` for `user_id` and `role` by `unit_id`.
-   - Query `profiles` separately for those user IDs.
-   - Merge the results in code.
+1. **Re-run the security scan** to refresh the panel and confirm the 3 error findings are gone.
+2. **Mark the 2 SECURITY DEFINER warnings as Ignored** with an explanation ("intentional — each function performs its own `auth.uid()` + membership/ownership check before mutating; revoking EXECUTE would break unit creation and invite acceptance").
+3. **Update the security memory** so future scans don't re-flag the same SECURITY DEFINER pattern.
+4. **No code or migration changes** — the isolation guarantees you asked about are already in place.
 
-2. Keep the current expense UI unchanged, but make the member labels robust:
-   - Prefer display name if present.
-   - Fall back to email.
-   - Fall back to `Member` only if profile data is missing.
-
-3. Ensure the fixed member list drives all affected areas:
-   - **Paid by** dropdown.
-   - **Split (%)** rows.
-   - Balance cards.
-   - Existing expense “Paid by …” and split labels.
-
-4. Add a small empty/loading guard in the Add expense dialog so the user is not shown a blank selector if members are still loading or unavailable.
-
-No database change is needed.
+If step 1 surfaces anything unexpected (e.g. realtime RLS not actually applied), I'll add a follow-up migration in the build phase.
