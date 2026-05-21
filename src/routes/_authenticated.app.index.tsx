@@ -37,11 +37,13 @@ function UnitPicker() {
         .select("unit:units(id, name, created_at)")
         .order("joined_at", { ascending: true });
       if (error) throw error;
-      return (data ?? [])
+      const mapped = (data ?? [])
         .map((r: { unit: Unit | Unit[] | null }) =>
           Array.isArray(r.unit) ? r.unit[0] : r.unit,
         )
         .filter(Boolean) as Unit[];
+      const seen = new Set<string>();
+      return mapped.filter((u) => (seen.has(u.id) ? false : (seen.add(u.id), true)));
     },
   });
 
