@@ -167,14 +167,3 @@ function PwdField({
     </div>
   );
 }
-
-function Field({
-  id, label, type = "text", value, onChange,
-}: { id: string; label: string; type?: string; value: string; onChange: (v: string) => void }) {
-  return (
-    <div className="space-y-1.5">
-      <Label htmlFor={id}>{label}</Label>
-      <Input id={id} type={type} value={value} onChange={(e) => onChange(e.target.value)} required />
-    </div>
-  );
-}
