@@ -46,22 +46,29 @@ function UnitPicker() {
   });
 
   const { data: invites = [] } = useQuery({
-    queryKey: ["my-invites", user?.email],
-    enabled: !!user,
+    queryKey: ["my-invites", user?.email, units.map((u) => u.id).join(",")],
+    enabled: !!user?.email,
     queryFn: async () => {
       const [inv, names] = await Promise.all([
-        supabase.from("unit_invites").select("id, unit_id, email").eq("status", "pending"),
+        supabase
+          .from("unit_invites")
+          .select("id, unit_id, email")
+          .eq("status", "pending")
+          .ilike("email", user!.email),
         supabase.rpc("invite_unit_names"),
       ]);
       if (inv.error) throw inv.error;
       if (names.error) throw names.error;
+      const joinedUnitIds = new Set(units.map((u) => u.id));
       const nameById = new Map<string, string>(
         (names.data ?? []).map((r: { invite_id: string; unit_name: string }) => [r.invite_id, r.unit_name]),
       );
-      return (inv.data ?? []).map((i) => ({
-        id: i.id, unit_id: i.unit_id, email: i.email,
-        unit_name: nameById.get(i.id) ?? "a unit",
-      })) as Invite[];
+      return (inv.data ?? [])
+        .filter((i) => !joinedUnitIds.has(i.unit_id))
+        .map((i) => ({
+          id: i.id, unit_id: i.unit_id, email: i.email,
+          unit_name: nameById.get(i.id) ?? "a unit",
+        })) as Invite[];
     },
   });
 
