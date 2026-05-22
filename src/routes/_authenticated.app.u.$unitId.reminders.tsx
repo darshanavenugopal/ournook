@@ -27,6 +27,11 @@ type Task = {
   created_at: string;
   completed_at: string | null;
   list_item_id: string | null;
+  recurrence_freq: string | null;
+  recurrence_interval: number;
+  recurrence_count: number | null;
+  recurrence_until: string | null;
+  series_id: string | null;
 };
 
 /** If user picks date only (no time), default to 8 AM local. */
