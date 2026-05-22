@@ -35,6 +35,12 @@ type EventRow = {
   starts_at: string;
   ends_at: string;
   all_day: boolean;
+  recurrence_freq: string | null;
+  recurrence_interval: number;
+  recurrence_count: number | null;
+  recurrence_until: string | null;
+  series_id: string | null;
+  is_template: boolean;
 };
 
 type ReminderRow = {
