@@ -234,7 +234,7 @@ function CalendarPage() {
             const duration = new Date(e.ends_at).getTime() - new Date(e.starts_at).getTime();
             const { data: u } = await supabase.auth.getUser();
             await supabase.from("events").insert({
-              unit_id: e.unit_id, created_by: u.user?.id,
+              unit_id: unitId, created_by: u.user!.id,
               title: e.title, description: e.description,
               location_text: e.location_text, location_place_id: e.location_place_id,
               location_lat: e.location_lat, location_lng: e.location_lng,
