@@ -427,6 +427,7 @@ function EventDialog({
   const [place, setPlace] = useState<PlaceValue>({ text: "" });
   const [starts, setStarts] = useState("");
   const [ends, setEnds] = useState("");
+  const [recurrence, setRecurrence] = useState<Recurrence>(EMPTY_RECURRENCE);
 
   useEffect(() => {
     if (editing) {
@@ -440,12 +441,19 @@ function EventDialog({
       });
       setStarts(toLocalInputValue(editing.starts_at));
       setEnds(toLocalInputValue(editing.ends_at));
+      setRecurrence({
+        freq: editing.recurrence_freq as Recurrence["freq"],
+        interval: editing.recurrence_interval,
+        count: editing.recurrence_count,
+        until: editing.recurrence_until,
+      });
     } else if (open) {
       const now = new Date();
       const inHour = new Date(now.getTime() + 60 * 60 * 1000);
       setTitle(""); setDescription(""); setPlace({ text: "" });
       setStarts(toLocalInputValue(now.toISOString()));
       setEnds(toLocalInputValue(inHour.toISOString()));
+      setRecurrence(EMPTY_RECURRENCE);
     }
   }, [editing, open]);
 
@@ -466,6 +474,11 @@ function EventDialog({
       location_lng: place.lng ?? null,
       starts_at: startsISO,
       ends_at: endsISO,
+      recurrence_freq: recurrence.freq,
+      recurrence_interval: recurrence.interval,
+      recurrence_count: recurrence.count,
+      recurrence_until: recurrence.until,
+      series_id: editing?.series_id ?? (recurrence.freq ? crypto.randomUUID() : null),
     };
     const res = editing
       ? await supabase.from("events").update(payload).eq("id", editing.id)
