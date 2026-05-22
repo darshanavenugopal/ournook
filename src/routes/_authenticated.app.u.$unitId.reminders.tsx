@@ -53,6 +53,7 @@ function TasksPage() {
   const [dueDate, setDueDate] = useState("");
   const [dueTime, setDueTime] = useState("");
   const [showCompleted, setShowCompleted] = useState(false);
+  const [recurrence, setRecurrence] = useState<Recurrence>(EMPTY_RECURRENCE);
 
   const { data: tasks = [] } = useQuery({
     queryKey: ["reminders", unitId],
