@@ -140,8 +140,10 @@ function CalendarPage() {
           id: o.index === 0 ? e.id : `${e.id}::${o.index}`,
           title: e.title, start: o.start, end: o.end,
           allDay: e.all_day, resource: e,
+          occurrenceIndex: o.index, occurrenceStart: o.start,
         });
       }
+
     }
     const taskItems: CalItem[] = tasks
       .filter((t) => t.due_at)
