@@ -10,7 +10,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter,
 } from "@/components/ui/dialog";
-import { Plus, Trash2, CheckSquare } from "lucide-react";
+import { Plus, Trash2, CheckSquare, Repeat } from "lucide-react";
+import { RecurrenceFields } from "@/components/recurrence-fields";
+import { EMPTY_RECURRENCE, describeRecurrence, type Recurrence } from "@/lib/recurrence";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/app/u/$unitId/reminders")({
@@ -25,6 +27,11 @@ type Task = {
   created_at: string;
   completed_at: string | null;
   list_item_id: string | null;
+  recurrence_freq: string | null;
+  recurrence_interval: number;
+  recurrence_count: number | null;
+  recurrence_until: string | null;
+  series_id: string | null;
 };
 
 /** If user picks date only (no time), default to 8 AM local. */
@@ -46,6 +53,7 @@ function TasksPage() {
   const [dueDate, setDueDate] = useState("");
   const [dueTime, setDueTime] = useState("");
   const [showCompleted, setShowCompleted] = useState(false);
+  const [recurrence, setRecurrence] = useState<Recurrence>(EMPTY_RECURRENCE);
 
   const { data: tasks = [] } = useQuery({
     queryKey: ["reminders", unitId],
@@ -67,13 +75,23 @@ function TasksPage() {
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) return;
     const due_at = combineDateTime(dueDate, dueTime);
+    if (recurrence.freq && !due_at) {
+      return toast.error("Recurring tasks need a due date.");
+    }
+    const seriesId = recurrence.freq ? crypto.randomUUID() : null;
     const { error } = await supabase.from("reminders").insert({
       unit_id: unitId, title: title.trim(),
       notes: notes.trim() || null,
       due_at, created_by: u.user.id,
+      recurrence_freq: recurrence.freq,
+      recurrence_interval: recurrence.interval,
+      recurrence_count: recurrence.count,
+      recurrence_until: recurrence.until,
+      series_id: seriesId,
     });
     if (error) return toast.error(error.message);
-    setTitle(""); setNotes(""); setDueDate(""); setDueTime(""); setOpen(false);
+    setTitle(""); setNotes(""); setDueDate(""); setDueTime("");
+    setRecurrence(EMPTY_RECURRENCE); setOpen(false);
     qc.invalidateQueries({ queryKey: ["reminders", unitId] });
   };
 
@@ -132,6 +150,7 @@ function TasksPage() {
               <p className="text-xs text-muted-foreground">
                 A task with a date becomes a reminder. Without a time we'll default to 8 AM local.
               </p>
+              <RecurrenceFields value={recurrence} onChange={setRecurrence} />
             </div>
             <DialogFooter><Button onClick={add}>Add task</Button></DialogFooter>
           </DialogContent>
@@ -176,13 +195,20 @@ function TaskRow({
   onDelete: (t: Task) => void;
 }) {
   const done = !!task.completed_at;
+  const rec = describeRecurrence({
+    freq: task.recurrence_freq as Recurrence["freq"],
+    interval: task.recurrence_interval,
+    count: task.recurrence_count,
+    until: task.recurrence_until,
+  });
   return (
     <div className="flex items-start justify-between rounded-lg border border-border bg-card p-4 group">
       <div className="flex items-start gap-3 flex-1">
         <Checkbox checked={done} onCheckedChange={() => onToggle(task)} className="mt-1" />
         <div className="flex-1">
-          <div className={`font-medium ${done ? "line-through text-muted-foreground" : ""}`}>
+          <div className={`font-medium flex items-center gap-2 ${done ? "line-through text-muted-foreground" : ""}`}>
             {task.title}
+            {rec && <Repeat className="h-3.5 w-3.5 text-primary" aria-label={rec} />}
             {task.list_item_id && (
               <span className="ml-2 text-[10px] uppercase tracking-wide text-muted-foreground">
                 · from list
@@ -190,6 +216,7 @@ function TaskRow({
             )}
           </div>
           {task.notes && <div className="text-sm text-muted-foreground whitespace-pre-wrap">{task.notes}</div>}
+          {rec && <div className="mt-0.5 text-xs text-primary">{rec}</div>}
           {task.due_at && (
             <div className="mt-1 text-xs text-muted-foreground">
               Due {new Date(task.due_at).toLocaleString()}

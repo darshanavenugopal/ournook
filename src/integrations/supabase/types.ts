@@ -25,10 +25,16 @@ export type Database = {
           google_calendar_id: string | null
           google_event_id: string | null
           id: string
+          is_template: boolean
           location_lat: number | null
           location_lng: number | null
           location_place_id: string | null
           location_text: string | null
+          recurrence_count: number | null
+          recurrence_freq: string | null
+          recurrence_interval: number
+          recurrence_until: string | null
+          series_id: string | null
           starts_at: string
           title: string
           unit_id: string
@@ -43,10 +49,16 @@ export type Database = {
           google_calendar_id?: string | null
           google_event_id?: string | null
           id?: string
+          is_template?: boolean
           location_lat?: number | null
           location_lng?: number | null
           location_place_id?: string | null
           location_text?: string | null
+          recurrence_count?: number | null
+          recurrence_freq?: string | null
+          recurrence_interval?: number
+          recurrence_until?: string | null
+          series_id?: string | null
           starts_at: string
           title: string
           unit_id: string
@@ -61,10 +73,16 @@ export type Database = {
           google_calendar_id?: string | null
           google_event_id?: string | null
           id?: string
+          is_template?: boolean
           location_lat?: number | null
           location_lng?: number | null
           location_place_id?: string | null
           location_text?: string | null
+          recurrence_count?: number | null
+          recurrence_freq?: string | null
+          recurrence_interval?: number
+          recurrence_until?: string | null
+          series_id?: string | null
           starts_at?: string
           title?: string
           unit_id?: string
@@ -75,6 +93,7 @@ export type Database = {
         Row: {
           expense_id: string
           id: string
+          is_template: boolean
           percentage: number
           unit_id: string
           user_id: string
@@ -82,6 +101,7 @@ export type Database = {
         Insert: {
           expense_id: string
           id?: string
+          is_template?: boolean
           percentage: number
           unit_id: string
           user_id: string
@@ -89,6 +109,7 @@ export type Database = {
         Update: {
           expense_id?: string
           id?: string
+          is_template?: boolean
           percentage?: number
           unit_id?: string
           user_id?: string
@@ -119,7 +140,14 @@ export type Database = {
           deleted_at: string | null
           description: string
           id: string
+          is_template: boolean
+          next_occurrence_at: string | null
           paid_by: string
+          recurrence_count: number | null
+          recurrence_freq: string | null
+          recurrence_interval: number
+          recurrence_until: string | null
+          series_id: string | null
           status: string
           unit_id: string
         }
@@ -131,7 +159,14 @@ export type Database = {
           deleted_at?: string | null
           description: string
           id?: string
+          is_template?: boolean
+          next_occurrence_at?: string | null
           paid_by: string
+          recurrence_count?: number | null
+          recurrence_freq?: string | null
+          recurrence_interval?: number
+          recurrence_until?: string | null
+          series_id?: string | null
           status?: string
           unit_id: string
         }
@@ -143,7 +178,14 @@ export type Database = {
           deleted_at?: string | null
           description?: string
           id?: string
+          is_template?: boolean
+          next_occurrence_at?: string | null
           paid_by?: string
+          recurrence_count?: number | null
+          recurrence_freq?: string | null
+          recurrence_interval?: number
+          recurrence_until?: string | null
+          series_id?: string | null
           status?: string
           unit_id?: string
         }
@@ -305,8 +347,15 @@ export type Database = {
           deleted_at: string | null
           due_at: string | null
           id: string
+          is_template: boolean
           list_item_id: string | null
           notes: string | null
+          occurrence_index: number
+          recurrence_count: number | null
+          recurrence_freq: string | null
+          recurrence_interval: number
+          recurrence_until: string | null
+          series_id: string | null
           title: string
           unit_id: string
         }
@@ -317,8 +366,15 @@ export type Database = {
           deleted_at?: string | null
           due_at?: string | null
           id?: string
+          is_template?: boolean
           list_item_id?: string | null
           notes?: string | null
+          occurrence_index?: number
+          recurrence_count?: number | null
+          recurrence_freq?: string | null
+          recurrence_interval?: number
+          recurrence_until?: string | null
+          series_id?: string | null
           title: string
           unit_id: string
         }
@@ -329,8 +385,15 @@ export type Database = {
           deleted_at?: string | null
           due_at?: string | null
           id?: string
+          is_template?: boolean
           list_item_id?: string | null
           notes?: string | null
+          occurrence_index?: number
+          recurrence_count?: number | null
+          recurrence_freq?: string | null
+          recurrence_interval?: number
+          recurrence_until?: string | null
+          series_id?: string | null
           title?: string
           unit_id?: string
         }
@@ -475,6 +538,11 @@ export type Database = {
       }
       is_unit_member: { Args: { _unit_id: string }; Returns: boolean }
       is_unit_owner: { Args: { _unit_id: string }; Returns: boolean }
+      materialize_due_expenses: { Args: never; Returns: number }
+      next_occurrence: {
+        Args: { _freq: string; _from: string; _interval: number }
+        Returns: string
+      }
       rename_list: { Args: { _id: string; _title: string }; Returns: undefined }
       restore_event: { Args: { _id: string }; Returns: undefined }
       restore_expense: { Args: { _id: string }; Returns: undefined }
@@ -486,6 +554,18 @@ export type Database = {
       soft_delete_list: { Args: { _id: string }; Returns: undefined }
       soft_delete_list_item: { Args: { _id: string }; Returns: undefined }
       soft_delete_reminder: { Args: { _id: string }; Returns: undefined }
+      soft_delete_series_event: {
+        Args: { _series: string }
+        Returns: undefined
+      }
+      soft_delete_series_expense: {
+        Args: { _series: string }
+        Returns: undefined
+      }
+      soft_delete_series_reminder: {
+        Args: { _series: string }
+        Returns: undefined
+      }
     }
     Enums: {
       unit_role: "owner" | "member"

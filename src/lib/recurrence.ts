@@ -1,0 +1,73 @@
+// Recurrence helpers shared by expenses / events / reminders.
+
+export type RecurrenceFreq = "daily" | "weekly" | "monthly" | "yearly";
+
+export type Recurrence = {
+  freq: RecurrenceFreq | null; // null = no repeat
+  interval: number;            // every N units
+  count: number | null;        // max occurrences
+  until: string | null;        // ISO timestamp end date
+};
+
+export const EMPTY_RECURRENCE: Recurrence = {
+  freq: null, interval: 1, count: null, until: null,
+};
+
+export function describeRecurrence(r: Recurrence): string | null {
+  if (!r.freq) return null;
+  const unit =
+    r.freq === "daily" ? (r.interval === 1 ? "day" : "days")
+    : r.freq === "weekly" ? (r.interval === 1 ? "week" : "weeks")
+    : r.freq === "monthly" ? (r.interval === 1 ? "month" : "months")
+    : (r.interval === 1 ? "year" : "years");
+  let s = r.interval === 1 ? `Repeats every ${unit.replace(/s$/, "")}` : `Every ${r.interval} ${unit}`;
+  if (r.count) s += ` · ${r.count} times`;
+  else if (r.until) s += ` · until ${new Date(r.until).toLocaleDateString()}`;
+  return s;
+}
+
+/** Add one recurrence step. */
+export function addStep(from: Date, freq: RecurrenceFreq, interval: number): Date {
+  const d = new Date(from.getTime());
+  switch (freq) {
+    case "daily": d.setDate(d.getDate() + interval); break;
+    case "weekly": d.setDate(d.getDate() + interval * 7); break;
+    case "monthly": d.setMonth(d.getMonth() + interval); break;
+    case "yearly": d.setFullYear(d.getFullYear() + interval); break;
+  }
+  return d;
+}
+
+/**
+ * Expand occurrences of a recurring event within [rangeStart, rangeEnd].
+ * The first occurrence is the event's own start; subsequent are stepped.
+ */
+export function expandOccurrences(
+  startsAt: Date,
+  endsAt: Date,
+  r: Recurrence,
+  rangeStart: Date,
+  rangeEnd: Date,
+  hardCap = 500,
+): Array<{ start: Date; end: Date; index: number }> {
+  if (!r.freq) {
+    if (endsAt < rangeStart || startsAt > rangeEnd) return [];
+    return [{ start: startsAt, end: endsAt, index: 0 }];
+  }
+  const duration = endsAt.getTime() - startsAt.getTime();
+  const out: Array<{ start: Date; end: Date; index: number }> = [];
+  let cur = new Date(startsAt.getTime());
+  let i = 0;
+  const limit = r.count ?? hardCap;
+  const until = r.until ? new Date(r.until) : null;
+
+  while (i < limit && i < hardCap) {
+    if (until && cur > until) break;
+    if (cur > rangeEnd) break;
+    const end = new Date(cur.getTime() + duration);
+    if (end >= rangeStart) out.push({ start: new Date(cur), end, index: i });
+    cur = addStep(cur, r.freq, r.interval);
+    i++;
+  }
+  return out;
+}

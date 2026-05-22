@@ -11,7 +11,9 @@ import {
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter,
 } from "@/components/ui/dialog";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, Repeat } from "lucide-react";
+import { RecurrenceFields } from "@/components/recurrence-fields";
+import { EMPTY_RECURRENCE, describeRecurrence, type Recurrence } from "@/lib/recurrence";
 import { toast } from "sonner";
 import { TOP_CURRENCIES, REST_CURRENCIES, formatAmount } from "@/lib/currencies";
 
@@ -26,6 +28,9 @@ type Expense = {
   id: string; description: string; amount: number; paid_by: string;
   status: string; created_at: string; currency: string;
   expense_splits: Split[];
+  series_id: string | null; is_template: boolean;
+  recurrence_freq: string | null; recurrence_interval: number;
+  recurrence_count: number | null; recurrence_until: string | null;
 };
 
 function ExpensesPage() {
@@ -68,7 +73,7 @@ function ExpensesPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("expenses")
-        .select("id, description, amount, paid_by, status, created_at, currency, expense_splits(user_id, percentage)")
+        .select("id, description, amount, paid_by, status, created_at, currency, series_id, is_template, recurrence_freq, recurrence_interval, recurrence_count, recurrence_until, expense_splits(user_id, percentage)")
         .eq("unit_id", unitId)
         .is("deleted_at", null)
         .order("created_at", { ascending: false });
@@ -81,7 +86,7 @@ function ExpensesPage() {
   const balancesByCurrency = useMemo(() => {
     const out: Record<string, Record<string, number>> = {};
     for (const e of expenses) {
-      if (e.status === "settled") continue;
+      if (e.status === "settled" || e.is_template) continue;
       const cur = e.currency || "INR";
       if (!out[cur]) {
         out[cur] = {};
@@ -168,35 +173,49 @@ function ExpensesPage() {
         />
       </div>
 
-      {expenses.length === 0 ? (
+      {expenses.filter((e) => !e.is_template).length === 0 ? (
         <p className="text-center text-muted-foreground py-12">No expenses yet.</p>
       ) : (
         <div className="space-y-2">
-          {expenses.map((e) => (
-            <div key={e.id} className={`rounded-lg border border-border bg-card p-4 ${e.status === "settled" ? "opacity-60" : ""}`}>
-              <div className="flex items-start justify-between">
-                <div>
-                  <div className="font-medium">{e.description}</div>
-                  <div className="text-sm text-muted-foreground">
-                    Paid by {nameOf(e.paid_by)} · {new Date(e.created_at).toLocaleDateString()}
-                    {e.status === "settled" && " · settled"}
+          {expenses.filter((e) => !e.is_template).map((e) => {
+            // Find recurring template metadata via series_id
+            const template = e.series_id ? expenses.find((t) => t.is_template && t.series_id === e.series_id) : null;
+            const rec = template ? describeRecurrence({
+              freq: template.recurrence_freq as Recurrence["freq"],
+              interval: template.recurrence_interval,
+              count: template.recurrence_count,
+              until: template.recurrence_until,
+            }) : null;
+            return (
+              <div key={e.id} className={`rounded-lg border border-border bg-card p-4 ${e.status === "settled" ? "opacity-60" : ""}`}>
+                <div className="flex items-start justify-between">
+                  <div>
+                    <div className="font-medium flex items-center gap-2">
+                      {e.description}
+                      {rec && <Repeat className="h-3.5 w-3.5 text-primary" aria-label={rec} />}
+                    </div>
+                    <div className="text-sm text-muted-foreground">
+                      Paid by {nameOf(e.paid_by)} · {new Date(e.created_at).toLocaleDateString()}
+                      {e.status === "settled" && " · settled"}
+                    </div>
+                    {rec && <div className="mt-0.5 text-xs text-primary">{rec}</div>}
+                    <div className="mt-1 text-xs text-muted-foreground">
+                      Split: {e.expense_splits.map((s) => `${nameOf(s.user_id)} ${s.percentage}%`).join(" · ")}
+                    </div>
                   </div>
-                  <div className="mt-1 text-xs text-muted-foreground">
-                    Split: {e.expense_splits.map((s) => `${nameOf(s.user_id)} ${s.percentage}%`).join(" · ")}
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono">{formatAmount(Number(e.amount), e.currency || "INR")}</span>
+                    {e.status === "open" && (
+                      <Button size="sm" variant="outline" onClick={() => settle(e.id)}>Settle</Button>
+                    )}
+                    <Button size="icon" variant="ghost" onClick={() => remove(e.id, e.description)}>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
                   </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="font-mono">{formatAmount(Number(e.amount), e.currency || "INR")}</span>
-                  {e.status === "open" && (
-                    <Button size="sm" variant="outline" onClick={() => settle(e.id)}>Settle</Button>
-                  )}
-                  <Button size="icon" variant="ghost" onClick={() => remove(e.id, e.description)}>
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
@@ -213,6 +232,7 @@ function AddExpenseDialog({
   const [currency, setCurrency] = useState(defaultCurrency);
   const [paidBy, setPaidBy] = useState<string>("");
   const [splits, setSplits] = useState<Record<string, string>>({});
+  const [recurrence, setRecurrence] = useState<Recurrence>(EMPTY_RECURRENCE);
 
   const initialize = () => {
     if (members.length === 0) return;
@@ -222,6 +242,7 @@ function AddExpenseDialog({
     setSplits(obj);
     setPaidBy(members[0].user_id);
     setCurrency(defaultCurrency);
+    setRecurrence(EMPTY_RECURRENCE);
   };
 
   const total = Object.values(splits).reduce((a, b) => a + (Number(b) || 0), 0);
@@ -231,20 +252,44 @@ function AddExpenseDialog({
     if (Math.abs(total - 100) > 0.5) return toast.error("Splits must add up to 100%.");
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) return;
+
+    const isRecurring = !!recurrence.freq;
+    const seriesId = isRecurring ? crypto.randomUUID() : null;
+    const splitRows = Object.entries(splits).filter(([, v]) => Number(v) > 0);
+
+    // If recurring: create a template (is_template=true) — cron will materialize instances.
+    // Also create the FIRST instance immediately so the user sees something right away.
+    if (isRecurring) {
+      const { data: tpl, error: tErr } = await supabase.from("expenses").insert({
+        unit_id: unitId, description: description.trim(), amount: Number(amount),
+        paid_by: paidBy, created_by: u.user.id, currency,
+        is_template: true, series_id: seriesId,
+        recurrence_freq: recurrence.freq, recurrence_interval: recurrence.interval,
+        recurrence_count: recurrence.count, recurrence_until: recurrence.until,
+        next_occurrence_at: new Date().toISOString(),
+      }).select().single();
+      if (tErr) return toast.error(tErr.message);
+      const { error: tsErr } = await supabase.from("expense_splits").insert(
+        splitRows.map(([uid, pct]) => ({
+          expense_id: tpl.id, unit_id: unitId, user_id: uid, percentage: Number(pct), is_template: true,
+        })),
+      );
+      if (tsErr) return toast.error(tsErr.message);
+    }
+
     const { data: exp, error } = await supabase.from("expenses").insert({
       unit_id: unitId, description: description.trim(), amount: Number(amount),
       paid_by: paidBy, created_by: u.user.id, currency,
+      series_id: seriesId,
     }).select().single();
     if (error) return toast.error(error.message);
-    const rows = Object.entries(splits)
-      .filter(([, v]) => Number(v) > 0)
-      .map(([uid, pct]) => ({
-        expense_id: exp.id, unit_id: unitId, user_id: uid, percentage: Number(pct),
-      }));
+    const rows = splitRows.map(([uid, pct]) => ({
+      expense_id: exp.id, unit_id: unitId, user_id: uid, percentage: Number(pct),
+    }));
     const { error: sErr } = await supabase.from("expense_splits").insert(rows);
     if (sErr) return toast.error(sErr.message);
     setOpen(false);
-    setDescription(""); setAmount(""); setSplits({});
+    setDescription(""); setAmount(""); setSplits({}); setRecurrence(EMPTY_RECURRENCE);
     qc.invalidateQueries({ queryKey: ["expenses", unitId] });
   };
 
@@ -313,6 +358,7 @@ function AddExpenseDialog({
               Total: {total.toFixed(2)}% {Math.abs(total - 100) > 0.5 && "(must equal 100)"}
             </div>
           </div>
+          <RecurrenceFields value={recurrence} onChange={setRecurrence} />
         </div>
         <DialogFooter>
           <Button onClick={submit}>Add expense</Button>

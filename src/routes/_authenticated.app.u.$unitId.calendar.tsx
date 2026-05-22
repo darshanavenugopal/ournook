@@ -12,10 +12,12 @@ import {
 import { Calendar as BigCalendar, dateFnsLocalizer, type View } from "react-big-calendar";
 import { format, parse, startOfWeek, getDay, isSameDay } from "date-fns";
 import { enUS } from "date-fns/locale";
-import { CalendarIcon, CheckSquare, List as ListIcon, MapPin, Plus, Trash2, ArrowDownUp, Download, Share2 } from "lucide-react";
+import { CalendarIcon, CheckSquare, List as ListIcon, MapPin, Plus, Trash2, ArrowDownUp, Download, Share2, Repeat } from "lucide-react";
 import { toast } from "sonner";
 import { PlacesAutocomplete, type PlaceValue } from "@/components/places-autocomplete";
 import { eventToIcs, eventsToIcs, downloadIcs } from "@/lib/ics";
+import { RecurrenceFields } from "@/components/recurrence-fields";
+import { EMPTY_RECURRENCE, describeRecurrence, expandOccurrences, type Recurrence } from "@/lib/recurrence";
 import "react-big-calendar/lib/css/react-big-calendar.css";
 
 export const Route = createFileRoute("/_authenticated/app/u/$unitId/calendar")({
@@ -33,6 +35,12 @@ type EventRow = {
   starts_at: string;
   ends_at: string;
   all_day: boolean;
+  recurrence_freq: string | null;
+  recurrence_interval: number;
+  recurrence_count: number | null;
+  recurrence_until: string | null;
+  series_id: string | null;
+  is_template: boolean;
 };
 
 type ReminderRow = {
@@ -109,11 +117,29 @@ function CalendarPage() {
   }, [unitId, qc]);
 
   const calItems: CalItem[] = useMemo(() => {
-    const evItems: CalItem[] = events.map((e) => ({
-      kind: "event", id: e.id, title: e.title,
-      start: new Date(e.starts_at), end: new Date(e.ends_at),
-      allDay: e.all_day, resource: e,
-    }));
+    const rangeStart = new Date(date.getFullYear() - 1, 0, 1);
+    const rangeEnd = new Date(date.getFullYear() + 2, 11, 31);
+    const evItems: CalItem[] = [];
+    for (const e of events) {
+      const rec: Recurrence = {
+        freq: e.recurrence_freq as Recurrence["freq"],
+        interval: e.recurrence_interval,
+        count: e.recurrence_count,
+        until: e.recurrence_until,
+      };
+      const occs = expandOccurrences(
+        new Date(e.starts_at), new Date(e.ends_at),
+        rec, rangeStart, rangeEnd,
+      );
+      for (const o of occs) {
+        evItems.push({
+          kind: "event",
+          id: o.index === 0 ? e.id : `${e.id}::${o.index}`,
+          title: e.title, start: o.start, end: o.end,
+          allDay: e.all_day, resource: e,
+        });
+      }
+    }
     const taskItems: CalItem[] = tasks
       .filter((t) => t.due_at)
       .map((t) => {
@@ -125,7 +151,7 @@ function CalendarPage() {
         };
       });
     return [...evItems, ...taskItems];
-  }, [events, tasks]);
+  }, [events, tasks, date]);
 
   // Date -> count of items, for badge in month cell header
   const countsByDay = useMemo(() => {
@@ -401,6 +427,7 @@ function EventDialog({
   const [place, setPlace] = useState<PlaceValue>({ text: "" });
   const [starts, setStarts] = useState("");
   const [ends, setEnds] = useState("");
+  const [recurrence, setRecurrence] = useState<Recurrence>(EMPTY_RECURRENCE);
 
   useEffect(() => {
     if (editing) {
@@ -414,12 +441,19 @@ function EventDialog({
       });
       setStarts(toLocalInputValue(editing.starts_at));
       setEnds(toLocalInputValue(editing.ends_at));
+      setRecurrence({
+        freq: editing.recurrence_freq as Recurrence["freq"],
+        interval: editing.recurrence_interval,
+        count: editing.recurrence_count,
+        until: editing.recurrence_until,
+      });
     } else if (open) {
       const now = new Date();
       const inHour = new Date(now.getTime() + 60 * 60 * 1000);
       setTitle(""); setDescription(""); setPlace({ text: "" });
       setStarts(toLocalInputValue(now.toISOString()));
       setEnds(toLocalInputValue(inHour.toISOString()));
+      setRecurrence(EMPTY_RECURRENCE);
     }
   }, [editing, open]);
 
@@ -440,6 +474,11 @@ function EventDialog({
       location_lng: place.lng ?? null,
       starts_at: startsISO,
       ends_at: endsISO,
+      recurrence_freq: recurrence.freq,
+      recurrence_interval: recurrence.interval,
+      recurrence_count: recurrence.count,
+      recurrence_until: recurrence.until,
+      series_id: editing?.series_id ?? (recurrence.freq ? crypto.randomUUID() : null),
     };
     const res = editing
       ? await supabase.from("events").update(payload).eq("id", editing.id)
@@ -476,6 +515,7 @@ function EventDialog({
               <Input type="datetime-local" value={ends} onChange={(e) => setEnds(e.target.value)} />
             </div>
           </div>
+          <RecurrenceFields value={recurrence} onChange={setRecurrence} />
         </div>
         <DialogFooter className="flex justify-between sm:justify-between gap-2">
           {editing ? (
