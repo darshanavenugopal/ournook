@@ -73,7 +73,7 @@ function ExpensesPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("expenses")
-        .select("id, description, amount, paid_by, status, created_at, currency, expense_splits(user_id, percentage)")
+        .select("id, description, amount, paid_by, status, created_at, currency, series_id, is_template, recurrence_freq, recurrence_interval, recurrence_count, recurrence_until, expense_splits(user_id, percentage)")
         .eq("unit_id", unitId)
         .is("deleted_at", null)
         .order("created_at", { ascending: false });
