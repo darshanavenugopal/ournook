@@ -150,6 +150,7 @@ function TasksPage() {
               <p className="text-xs text-muted-foreground">
                 A task with a date becomes a reminder. Without a time we'll default to 8 AM local.
               </p>
+              <RecurrenceFields value={recurrence} onChange={setRecurrence} />
             </div>
             <DialogFooter><Button onClick={add}>Add task</Button></DialogFooter>
           </DialogContent>
