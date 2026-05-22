@@ -113,7 +113,10 @@ function TasksPage() {
     qc.invalidateQueries({ queryKey: ["reminders", unitId] });
   };
 
+  const [scopeTarget, setScopeTarget] = useState<Task | null>(null);
+
   const remove = async (t: Task) => {
+    if (t.series_id) { setScopeTarget(t); return; }
     const { error } = await supabase.rpc("soft_delete_reminder", { _id: t.id });
     if (error) return toast.error(error.message);
     qc.invalidateQueries({ queryKey: ["reminders", unitId] });
@@ -128,6 +131,25 @@ function TasksPage() {
       },
     });
   };
+
+  const removeWithScope = async (scope: RecurrenceScope) => {
+    const t = scopeTarget; if (!t) return;
+    let err: { message: string } | null = null;
+    if (scope === "this") {
+      ({ error: err } = await supabase.rpc("soft_delete_reminder", { _id: t.id }) as any);
+    } else if (scope === "future") {
+      ({ error: err } = await supabase.rpc("soft_delete_reminders_future", {
+        _series: t.series_id, _from: t.due_at ?? new Date().toISOString(),
+      }) as any);
+    } else {
+      ({ error: err } = await supabase.rpc("soft_delete_series_reminder", { _series: t.series_id }) as any);
+    }
+    setScopeTarget(null);
+    if (err) return toast.error(err.message);
+    qc.invalidateQueries({ queryKey: ["reminders", unitId] });
+    toast(`Deleted recurring task`);
+  };
+
 
   return (
     <div className="space-y-6">
