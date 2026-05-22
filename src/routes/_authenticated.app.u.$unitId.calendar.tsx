@@ -515,6 +515,7 @@ function EventDialog({
               <Input type="datetime-local" value={ends} onChange={(e) => setEnds(e.target.value)} />
             </div>
           </div>
+          <RecurrenceFields value={recurrence} onChange={setRecurrence} />
         </div>
         <DialogFooter className="flex justify-between sm:justify-between gap-2">
           {editing ? (
