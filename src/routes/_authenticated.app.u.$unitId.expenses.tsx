@@ -358,6 +358,7 @@ function AddExpenseDialog({
               Total: {total.toFixed(2)}% {Math.abs(total - 100) > 0.5 && "(must equal 100)"}
             </div>
           </div>
+          <RecurrenceFields value={recurrence} onChange={setRecurrence} />
         </div>
         <DialogFooter>
           <Button onClick={submit}>Add expense</Button>
