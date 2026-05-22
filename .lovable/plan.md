@@ -1,54 +1,75 @@
-# Fix password reset & add Account Settings
 
-## Part 1 — Fix "Forgot password"
+# Add recurring expenses, events & reminders
 
-The frontend flow already calls `resetPasswordForEmail` with a redirect to `/reset-password`, and the `/reset-password` route exists. The most common reasons users don't get "next steps" are auth-config related, not code:
+Add a shared recurrence model to **expenses**, **events**, and **reminders** so users can set things like "monthly rent", "weekly trash day", or "yearly anniversary".
 
-1. **Verify Supabase Auth redirect allow list** includes both `https://ournook.lovable.app/reset-password` and the preview URL `https://id-preview--…lovable.app/reset-password`. Without this, Supabase silently strips the `redirectTo` and the link sends users to the Site URL with no recovery token — so the reset form never appears.
-2. **Verify Site URL** is set to `https://ournook.lovable.app`.
-3. **Confirm auth emails are being sent.** Right now the project uses Supabase's default sender. If emails aren't arriving, scaffold Lovable auth email templates so password-reset emails go through the project's verified domain.
+## What users will see
 
-I'll inspect/fix the auth redirect config and confirm email delivery. If emails aren't reaching the inbox I'll set up branded auth email templates (one-time setup).
+In each "Add expense / Add event / Add task" dialog, a new **Repeat** section:
 
-**Small UX polish in code:**
-- In the sign-in tab, when the user clicks "Forgot password?" but the email field is empty, focus the email field instead of just showing a toast.
-- After `resetPasswordForEmail` succeeds, show a clearer message: "If an account exists for that email, you'll get a reset link within a minute. Check spam too."
-- On the `/reset-password` page, if the user lands there without a recovery session (e.g. expired link), show a friendly "Link expired — request a new reset email" with a button back to login, instead of the indefinite "Verifying recovery link…" spinner.
+- **Repeats**: Never (default) · Daily · Weekly · Monthly · Yearly
+- **Every** `[N]` days/weeks/months/years (interval, default 1)
+- **Ends**: Never · After `[N]` occurrences · On `[date]`
 
-## Part 2 — Header: show name + Account Settings icon
+Examples:
+- Rent → Monthly, every 1 month, never ends
+- Trash day → Weekly, every 1 week, never ends
+- Anniversary → Yearly, every 1 year, never ends
+- Gym membership → Monthly, every 1 month, ends after 12 occurrences
 
-In `src/routes/_authenticated.app.index.tsx` header (and the matching header in `src/routes/_authenticated.app.u.$unitId.tsx` if present), replace the plain email text with:
+Items that are part of a series show a small "🔁 repeats monthly" badge. Editing/deleting a single instance prompts: **"Just this one"** or **"This and all future"**.
 
-- The user's display name (fallback to email prefix if no name) — clickable, navigates to `/app/account`.
-- A `Settings` (gear) icon button beside it, also linking to `/app/account`.
-- Keep "Sign out" button.
+## Data model (shared shape on all 3 tables)
 
-Fetch the display name from the `profiles` table via the existing `useSessionUser` hook (extend it to also return `display_name`) or a small `useProfile` hook.
+Add to `expenses`, `events`, `reminders`:
 
-## Part 3 — Account Settings page
+| Column | Type | Purpose |
+|---|---|---|
+| `recurrence_freq` | text nullable | `daily` / `weekly` / `monthly` / `yearly`, NULL = one-off |
+| `recurrence_interval` | int default 1 | "every N units" |
+| `recurrence_count` | int nullable | max occurrences |
+| `recurrence_until` | timestamptz nullable | end date |
+| `series_id` | uuid nullable | groups all instances of one series |
+| `is_template` | bool default false | the original "rule" row, not shown in lists |
 
-Create `src/routes/_authenticated.app.account.tsx` with three fields:
+A CHECK constraint ensures `recurrence_count` and `recurrence_until` are not both set.
 
-1. **Name** (editable). Saves via `update profiles set display_name=… where id=auth.uid()`. Inline "Edit / Save / Cancel" pattern.
-2. **Email** (read-only, muted styling, no edit affordance). Pulled from session.
-3. **Password** (masked, editable). Shows as `••••••••` with a "Change password" button. Clicking it expands an inline form:
-   - New password (uses the existing `PasswordField` component with show/hide eye toggle)
-   - Confirm new password
-   - Validation: min 8 chars, must match confirm
-   - On save: `supabase.auth.updateUser({ password })`
-   - Toast on success/error, then collapse the form
+## How instances are generated
 
-Note on "View Password": Supabase never returns the current password (it's hashed) — no system can show an existing password. The standard, secure pattern is what we already have: a show/hide toggle while typing a *new* password. I'll make this clear in the UI copy ("Your current password can't be displayed. Set a new one below.").
+Different per entity because the UX needs differ:
 
-A back arrow returns to `/app`.
+### Events (calendar) — virtual expansion
+Store only the template. The calendar view expands occurrences in-memory for the visible date range (cheap, standard iCal pattern). No DB rows per occurrence. Edits to "just this one" create a real override row linked by `series_id` + occurrence date.
+
+### Reminders / tasks — generate next on completion
+Store the template + the current open instance. When the user marks the current one done, a trigger inserts the next occurrence (until count/until reached). Keeps "open tasks" list clean and avoids cluttering the future with hundreds of rows.
+
+### Expenses — daily cron materializes due instances
+A `pg_cron` job runs daily and inserts an expense row for every recurring template whose next due date is today or past. This way balances stay accurate without pre-creating years of rows. Splits are copied from the template.
 
 ## Technical details
 
-- New route file: `src/routes/_authenticated.app.account.tsx` (TanStack flat naming, sits under the existing `_authenticated` layout — auth gate handled).
-- Update `src/hooks/use-session-user.ts` to also fetch `profiles.display_name` (single query, cached), OR add a small `useProfile()` hook that wraps `useQuery`.
-- Edit `src/routes/_authenticated.app.index.tsx` header block (lines 179–189) to use the new name + Settings icon link.
-- Edit `src/routes/_authenticated.app.u.$unitId.tsx` similarly if it has a user-email header.
-- Edit `src/routes/login.tsx` `sendReset` for clearer copy + empty-email focus.
-- Edit `src/routes/reset-password.tsx` to show an "expired link" state after a short timeout if no `PASSWORD_RECOVERY`/`SIGNED_IN` event fires.
-- Verify Supabase auth `site_url` and `additional_redirect_urls` via the migration/config path; scaffold auth email templates if delivery is the actual blocker.
-- No DB schema changes. RLS on `profiles` already allows self-update.
+**Migration** (one):
+- Add the 6 columns above to `expenses`, `events`, `reminders`
+- Add `expense_splits.is_template` so template splits aren't double-counted in balances (skip rows where parent expense `is_template = true`)
+- New table `recurrence_overrides(series_id, occurrence_date, action, override_id)` for event "just this one" edits
+- New SQL function `next_occurrence(freq, interval, from_ts)` returning the next timestamp
+- New SQL function `materialize_due_expenses()` for cron
+- Trigger `reminders_on_complete` → inserts next occurrence
+- Enable `pg_cron` + schedule `materialize_due_expenses()` daily at 00:05 unit-local time (UTC for now; a follow-up can use `units.default_timezone`)
+
+**Frontend**:
+- New `<RecurrenceFields>` component used in all 3 add dialogs
+- Update expense balance calculator to skip `is_template` rows
+- Update calendar (`_authenticated.app.u.$unitId.calendar.tsx`) to expand events in the visible window using a client-side `expandOccurrences(event, rangeStart, rangeEnd)` helper
+- Update reminder list, expense list, and event detail UIs to show a "🔁" badge + series info
+- Edit/delete confirmation dialog with "Just this one / This and future" choice
+
+**Out of scope (can follow up if needed):**
+- Complex RRULEs (e.g. "2nd Tuesday of every month", weekday-only). MVP supports only fixed-interval daily/weekly/monthly/yearly.
+- Timezone-aware cron per unit (uses UTC midnight initially).
+- Editing a past occurrence retroactively.
+
+## Open question
+
+Should "Edit this and all future" be in MVP, or just "Edit just this one" + "Delete entire series"? The former is the common-but-fiddly calendar UX; the latter is simpler and covers 90% of cases. **My recommendation: ship the simpler version first** (single override + delete-series), add "edit future" later if requested.
