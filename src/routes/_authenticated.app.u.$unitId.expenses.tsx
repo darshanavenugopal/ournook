@@ -243,9 +243,16 @@ function ExpensesPage() {
           })}
         </div>
       )}
+      <RecurrenceScopeDialog
+        open={!!scopeTarget}
+        onOpenChange={(o) => { if (!o) setScopeTarget(null); }}
+        action="delete"
+        onConfirm={removeWithScope}
+      />
     </div>
   );
 }
+
 
 function AddExpenseDialog({
   unitId, members, defaultCurrency,
