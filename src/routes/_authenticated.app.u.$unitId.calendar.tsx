@@ -442,8 +442,8 @@ function CalendarPage() {
                     <span
                       role="button"
                       tabIndex={0}
-                      onClick={(ev) => { ev.stopPropagation(); remove(it.resource); }}
-                      onKeyDown={(ev) => { if (ev.key === "Enter") { ev.stopPropagation(); remove(it.resource); } }}
+                      onClick={(ev) => { ev.stopPropagation(); remove(it.resource, it.occurrenceIndex, it.occurrenceStart); }}
+                      onKeyDown={(ev) => { if (ev.key === "Enter") { ev.stopPropagation(); remove(it.resource, it.occurrenceIndex, it.occurrenceStart); } }}
                       className="opacity-0 group-hover:opacity-100 cursor-pointer p-2 -m-2 rounded hover:bg-muted shrink-0"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -461,13 +461,22 @@ function CalendarPage() {
         open={open}
         onOpenChange={setOpen}
         editing={editing}
+        editingOccurrence={editingOcc}
         onSaved={() => qc.invalidateQueries({ queryKey: ["events", unitId] })}
-        onDeleted={(e) => remove(e)}
+        onDeleted={(e) => remove(e, editingOcc?.index ?? 0, editingOcc?.start)}
         onShare={(e) => shareOne(e)}
+      />
+
+      <RecurrenceScopeDialog
+        open={!!deleteTarget}
+        onOpenChange={(o) => { if (!o) setDeleteTarget(null); }}
+        action="delete"
+        onConfirm={removeEventWithScope}
       />
     </div>
   );
 }
+
 
 function toLocalInputValue(iso: string | null): string {
   if (!iso) return "";
