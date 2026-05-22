@@ -232,6 +232,7 @@ function AddExpenseDialog({
   const [currency, setCurrency] = useState(defaultCurrency);
   const [paidBy, setPaidBy] = useState<string>("");
   const [splits, setSplits] = useState<Record<string, string>>({});
+  const [recurrence, setRecurrence] = useState<Recurrence>(EMPTY_RECURRENCE);
 
   const initialize = () => {
     if (members.length === 0) return;
@@ -241,6 +242,7 @@ function AddExpenseDialog({
     setSplits(obj);
     setPaidBy(members[0].user_id);
     setCurrency(defaultCurrency);
+    setRecurrence(EMPTY_RECURRENCE);
   };
 
   const total = Object.values(splits).reduce((a, b) => a + (Number(b) || 0), 0);
@@ -250,20 +252,44 @@ function AddExpenseDialog({
     if (Math.abs(total - 100) > 0.5) return toast.error("Splits must add up to 100%.");
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) return;
+
+    const isRecurring = !!recurrence.freq;
+    const seriesId = isRecurring ? crypto.randomUUID() : null;
+    const splitRows = Object.entries(splits).filter(([, v]) => Number(v) > 0);
+
+    // If recurring: create a template (is_template=true) — cron will materialize instances.
+    // Also create the FIRST instance immediately so the user sees something right away.
+    if (isRecurring) {
+      const { data: tpl, error: tErr } = await supabase.from("expenses").insert({
+        unit_id: unitId, description: description.trim(), amount: Number(amount),
+        paid_by: paidBy, created_by: u.user.id, currency,
+        is_template: true, series_id: seriesId,
+        recurrence_freq: recurrence.freq, recurrence_interval: recurrence.interval,
+        recurrence_count: recurrence.count, recurrence_until: recurrence.until,
+        next_occurrence_at: new Date().toISOString(),
+      }).select().single();
+      if (tErr) return toast.error(tErr.message);
+      const { error: tsErr } = await supabase.from("expense_splits").insert(
+        splitRows.map(([uid, pct]) => ({
+          expense_id: tpl.id, unit_id: unitId, user_id: uid, percentage: Number(pct), is_template: true,
+        })),
+      );
+      if (tsErr) return toast.error(tsErr.message);
+    }
+
     const { data: exp, error } = await supabase.from("expenses").insert({
       unit_id: unitId, description: description.trim(), amount: Number(amount),
       paid_by: paidBy, created_by: u.user.id, currency,
+      series_id: seriesId,
     }).select().single();
     if (error) return toast.error(error.message);
-    const rows = Object.entries(splits)
-      .filter(([, v]) => Number(v) > 0)
-      .map(([uid, pct]) => ({
-        expense_id: exp.id, unit_id: unitId, user_id: uid, percentage: Number(pct),
-      }));
+    const rows = splitRows.map(([uid, pct]) => ({
+      expense_id: exp.id, unit_id: unitId, user_id: uid, percentage: Number(pct),
+    }));
     const { error: sErr } = await supabase.from("expense_splits").insert(rows);
     if (sErr) return toast.error(sErr.message);
     setOpen(false);
-    setDescription(""); setAmount(""); setSplits({});
+    setDescription(""); setAmount(""); setSplits({}); setRecurrence(EMPTY_RECURRENCE);
     qc.invalidateQueries({ queryKey: ["expenses", unitId] });
   };
 
