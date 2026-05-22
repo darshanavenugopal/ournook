@@ -17,8 +17,10 @@ import { toast } from "sonner";
 import { PlacesAutocomplete, type PlaceValue } from "@/components/places-autocomplete";
 import { eventToIcs, eventsToIcs, downloadIcs } from "@/lib/ics";
 import { RecurrenceFields } from "@/components/recurrence-fields";
-import { EMPTY_RECURRENCE, describeRecurrence, expandOccurrences, type Recurrence } from "@/lib/recurrence";
+import { RecurrenceScopeDialog, type RecurrenceScope } from "@/components/recurrence-scope-dialog";
+import { EMPTY_RECURRENCE, describeRecurrence, expandOccurrences, truncateRule, tailRule, addStep, type Recurrence } from "@/lib/recurrence";
 import "react-big-calendar/lib/css/react-big-calendar.css";
+
 
 export const Route = createFileRoute("/_authenticated/app/u/$unitId/calendar")({
   component: CalendarPage,
@@ -52,8 +54,9 @@ type ReminderRow = {
 };
 
 type CalItem =
-  | { kind: "event"; id: string; title: string; start: Date; end: Date; allDay: boolean; resource: EventRow }
+  | { kind: "event"; id: string; title: string; start: Date; end: Date; allDay: boolean; resource: EventRow; occurrenceIndex: number; occurrenceStart: Date }
   | { kind: "task"; id: string; title: string; start: Date; end: Date; allDay: boolean; resource: ReminderRow };
+
 
 const locales = { "en-US": enUS };
 const localizer = dateFnsLocalizer({ format, parse, startOfWeek, getDay, locales });
@@ -67,7 +70,10 @@ function CalendarPage() {
   const [selectedDay, setSelectedDay] = useState<Date | null>(null);
   const [sortDesc, setSortDesc] = useState(false);
   const [editing, setEditing] = useState<EventRow | null>(null);
+  const [editingOcc, setEditingOcc] = useState<{ index: number; start: Date } | null>(null);
   const [open, setOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<{ event: EventRow; index: number; start: Date } | null>(null);
+
 
   const { data: unit } = useQuery({
     queryKey: ["unit-name", unitId],
@@ -137,8 +143,10 @@ function CalendarPage() {
           id: o.index === 0 ? e.id : `${e.id}::${o.index}`,
           title: e.title, start: o.start, end: o.end,
           allDay: e.all_day, resource: e,
+          occurrenceIndex: o.index, occurrenceStart: o.start,
         });
       }
+
     }
     const taskItems: CalItem[] = tasks
       .filter((t) => t.due_at)
@@ -176,7 +184,11 @@ function CalendarPage() {
     );
   }, [calItems, sortDesc]);
 
-  const remove = async (e: EventRow) => {
+  const remove = async (e: EventRow, occIndex = 0, occStart?: Date) => {
+    if (e.series_id) {
+      setDeleteTarget({ event: e, index: occIndex, start: occStart ?? new Date(e.starts_at) });
+      return;
+    }
     const { error } = await supabase.rpc("soft_delete_event", { _id: e.id });
     if (error) return toast.error(error.message);
     qc.invalidateQueries({ queryKey: ["events", unitId] });
@@ -192,6 +204,58 @@ function CalendarPage() {
     });
   };
 
+  const rec = (e: EventRow): Recurrence => ({
+    freq: e.recurrence_freq as Recurrence["freq"],
+    interval: e.recurrence_interval,
+    count: e.recurrence_count,
+    until: e.recurrence_until,
+  });
+
+  const removeEventWithScope = async (scope: RecurrenceScope) => {
+    const t = deleteTarget; if (!t) return;
+    setDeleteTarget(null);
+    const { event: e, index, start } = t;
+    if (scope === "all") {
+      const { error } = await supabase.rpc("soft_delete_series_event", { _series: e.series_id! });
+      if (error) return toast.error(error.message);
+    } else {
+      // Truncate original to end before this occurrence
+      const trunc = truncateRule(rec(e), index, start);
+      const { error: uErr } = await supabase.from("events").update(trunc).eq("id", e.id);
+      if (uErr) return toast.error(uErr.message);
+
+      if (scope === "this") {
+        // Create a new tail template starting at next occurrence
+        const r = rec(e);
+        if (r.freq) {
+          const nextStart = addStep(start, r.freq, r.interval);
+          const tail = tailRule(r, index + 1);
+          if ((tail.recurrence_count ?? 1) > 0) {
+            const duration = new Date(e.ends_at).getTime() - new Date(e.starts_at).getTime();
+            const { data: u } = await supabase.auth.getUser();
+            await supabase.from("events").insert({
+              unit_id: unitId, created_by: u.user!.id,
+              title: e.title, description: e.description,
+              location_text: e.location_text, location_place_id: e.location_place_id,
+              location_lat: e.location_lat, location_lng: e.location_lng,
+              all_day: e.all_day,
+              starts_at: nextStart.toISOString(),
+              ends_at: new Date(nextStart.getTime() + duration).toISOString(),
+              recurrence_freq: r.freq, recurrence_interval: r.interval,
+              recurrence_count: tail.recurrence_count, recurrence_until: tail.recurrence_until,
+              series_id: e.series_id,
+            });
+          }
+        }
+      }
+      // "future": original truncated, no tail.
+    }
+    qc.invalidateQueries({ queryKey: ["events", unitId] });
+    toast("Updated recurring event");
+  };
+
+
+
   const exportAll = () => {
     if (events.length === 0) return toast.error("No events to export.");
     const calName = unit?.name ? `${unit.name} Calendar` : "Calendar";
@@ -206,14 +270,15 @@ function CalendarPage() {
   const openItem = (it: CalItem) => {
     if (it.kind === "event") {
       setEditing(it.resource);
+      setEditingOcc({ index: it.occurrenceIndex, start: it.occurrenceStart });
       setOpen(true);
     } else {
-      // Tasks are managed on Tasks tab; show a hint so the user knows where to edit.
       toast(`Task: ${it.resource.title}`, {
         description: "Edit this task on the Tasks tab.",
       });
     }
   };
+
 
   return (
     <div className="space-y-4">
@@ -377,8 +442,8 @@ function CalendarPage() {
                     <span
                       role="button"
                       tabIndex={0}
-                      onClick={(ev) => { ev.stopPropagation(); remove(it.resource); }}
-                      onKeyDown={(ev) => { if (ev.key === "Enter") { ev.stopPropagation(); remove(it.resource); } }}
+                      onClick={(ev) => { ev.stopPropagation(); remove(it.resource, it.occurrenceIndex, it.occurrenceStart); }}
+                      onKeyDown={(ev) => { if (ev.key === "Enter") { ev.stopPropagation(); remove(it.resource, it.occurrenceIndex, it.occurrenceStart); } }}
                       className="opacity-0 group-hover:opacity-100 cursor-pointer p-2 -m-2 rounded hover:bg-muted shrink-0"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -396,13 +461,22 @@ function CalendarPage() {
         open={open}
         onOpenChange={setOpen}
         editing={editing}
+        editingOccurrence={editingOcc}
         onSaved={() => qc.invalidateQueries({ queryKey: ["events", unitId] })}
-        onDeleted={(e) => remove(e)}
+        onDeleted={(e) => remove(e, editingOcc?.index ?? 0, editingOcc?.start)}
         onShare={(e) => shareOne(e)}
+      />
+
+      <RecurrenceScopeDialog
+        open={!!deleteTarget}
+        onOpenChange={(o) => { if (!o) setDeleteTarget(null); }}
+        action="delete"
+        onConfirm={removeEventWithScope}
       />
     </div>
   );
 }
+
 
 function toLocalInputValue(iso: string | null): string {
   if (!iso) return "";
@@ -412,12 +486,13 @@ function toLocalInputValue(iso: string | null): string {
 }
 
 function EventDialog({
-  unitId, open, onOpenChange, editing, onSaved, onDeleted, onShare,
+  unitId, open, onOpenChange, editing, editingOccurrence, onSaved, onDeleted, onShare,
 }: {
   unitId: string;
   open: boolean;
   onOpenChange: (o: boolean) => void;
   editing: EventRow | null;
+  editingOccurrence: { index: number; start: Date } | null;
   onSaved: () => void;
   onDeleted: (e: EventRow) => void;
   onShare: (e: EventRow) => void;
@@ -428,6 +503,7 @@ function EventDialog({
   const [starts, setStarts] = useState("");
   const [ends, setEnds] = useState("");
   const [recurrence, setRecurrence] = useState<Recurrence>(EMPTY_RECURRENCE);
+  const [scopeOpen, setScopeOpen] = useState(false);
 
   useEffect(() => {
     if (editing) {
@@ -439,8 +515,12 @@ function EventDialog({
         lat: editing.location_lat ?? undefined,
         lng: editing.location_lng ?? undefined,
       });
-      setStarts(toLocalInputValue(editing.starts_at));
-      setEnds(toLocalInputValue(editing.ends_at));
+      // Pre-fill with the clicked occurrence's start/end, not the template's.
+      const occStart = editingOccurrence?.start ?? new Date(editing.starts_at);
+      const duration = new Date(editing.ends_at).getTime() - new Date(editing.starts_at).getTime();
+      const occEnd = new Date(occStart.getTime() + duration);
+      setStarts(toLocalInputValue(occStart.toISOString()));
+      setEnds(toLocalInputValue(occEnd.toISOString()));
       setRecurrence({
         freq: editing.recurrence_freq as Recurrence["freq"],
         interval: editing.recurrence_interval,
@@ -455,31 +535,44 @@ function EventDialog({
       setEnds(toLocalInputValue(inHour.toISOString()));
       setRecurrence(EMPTY_RECURRENCE);
     }
-  }, [editing, open]);
+  }, [editing, editingOccurrence, open]);
 
-  const save = async () => {
-    if (!title.trim() || !starts || !ends) return toast.error("Title, start and end are required.");
+  const buildPayload = (startsISO: string, endsISO: string, rec: Recurrence, seriesId: string | null) => ({
+    unit_id: unitId,
+    title: title.trim(),
+    description: description.trim() || null,
+    location_text: place.text.trim() || null,
+    location_place_id: place.place_id ?? null,
+    location_lat: place.lat ?? null,
+    location_lng: place.lng ?? null,
+    starts_at: startsISO,
+    ends_at: endsISO,
+    recurrence_freq: rec.freq,
+    recurrence_interval: rec.interval,
+    recurrence_count: rec.count,
+    recurrence_until: rec.until,
+    series_id: seriesId,
+  });
+
+  const validate = (): { startsISO: string; endsISO: string } | null => {
+    if (!title.trim() || !starts || !ends) { toast.error("Title, start and end are required."); return null; }
     const startsISO = new Date(starts).toISOString();
     const endsISO = new Date(ends).toISOString();
-    if (new Date(endsISO) <= new Date(startsISO)) return toast.error("End must be after start.");
+    if (new Date(endsISO) <= new Date(startsISO)) { toast.error("End must be after start."); return null; }
+    return { startsISO, endsISO };
+  };
+
+  const save = async () => {
+    const v = validate(); if (!v) return;
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) return;
-    const payload = {
-      unit_id: unitId,
-      title: title.trim(),
-      description: description.trim() || null,
-      location_text: place.text.trim() || null,
-      location_place_id: place.place_id ?? null,
-      location_lat: place.lat ?? null,
-      location_lng: place.lng ?? null,
-      starts_at: startsISO,
-      ends_at: endsISO,
-      recurrence_freq: recurrence.freq,
-      recurrence_interval: recurrence.interval,
-      recurrence_count: recurrence.count,
-      recurrence_until: recurrence.until,
-      series_id: editing?.series_id ?? (recurrence.freq ? crypto.randomUUID() : null),
-    };
+    // Show scope picker for recurring edits
+    if (editing && editing.series_id) {
+      setScopeOpen(true);
+      return;
+    }
+    const seriesId = editing?.series_id ?? (recurrence.freq ? crypto.randomUUID() : null);
+    const payload = buildPayload(v.startsISO, v.endsISO, recurrence, seriesId);
     const res = editing
       ? await supabase.from("events").update(payload).eq("id", editing.id)
       : await supabase.from("events").insert({ ...payload, created_by: u.user.id });
@@ -488,51 +581,143 @@ function EventDialog({
     onSaved();
   };
 
+  const saveWithScope = async (scope: RecurrenceScope) => {
+    const v = validate(); if (!v || !editing) return;
+    const { data: u } = await supabase.auth.getUser();
+    if (!u.user) return;
+    const seriesId = editing.series_id!;
+    const occIndex = editingOccurrence?.index ?? 0;
+    const occStart = editingOccurrence?.start ?? new Date(editing.starts_at);
+    const origRec: Recurrence = {
+      freq: editing.recurrence_freq as Recurrence["freq"],
+      interval: editing.recurrence_interval,
+      count: editing.recurrence_count,
+      until: editing.recurrence_until,
+    };
+
+    if (scope === "all") {
+      // Update the template in place. Keep the original template's starts_at as the anchor;
+      // only carry the new duration from the form.
+      const duration = new Date(v.endsISO).getTime() - new Date(v.startsISO).getTime();
+      const newEnds = new Date(new Date(editing.starts_at).getTime() + duration).toISOString();
+      const payload = buildPayload(editing.starts_at, newEnds, recurrence, seriesId);
+      const { error } = await supabase.from("events").update(payload).eq("id", editing.id);
+      if (error) return toast.error(error.message);
+    } else {
+      // Truncate the original template to end before this occurrence
+      const trunc = truncateRule(origRec, occIndex, occStart);
+      const { error: tErr } = await supabase.from("events").update(trunc).eq("id", editing.id);
+      if (tErr) return toast.error(tErr.message);
+
+      if (scope === "future") {
+        // New tail template starting at the clicked occurrence with edited values
+        const tail = tailRule(origRec, occIndex);
+        const tailRec: Recurrence = {
+          ...recurrence,
+          count: recurrence.count ?? tail.recurrence_count,
+          until: recurrence.until ?? tail.recurrence_until,
+        };
+        const payload = buildPayload(v.startsISO, v.endsISO, tailRec, seriesId);
+        const { error } = await supabase.from("events").insert({ ...payload, created_by: u.user.id });
+        if (error) return toast.error(error.message);
+      } else {
+        // "this" — insert standalone override + restart series after this one
+        const overridePayload = buildPayload(
+          v.startsISO, v.endsISO,
+          { freq: null, interval: 1, count: null, until: null },
+          seriesId,
+        );
+        const { error: oErr } = await supabase.from("events").insert({ ...overridePayload, created_by: u.user.id });
+        if (oErr) return toast.error(oErr.message);
+
+        // Restart the original series at the NEXT occurrence with original payload + tail rule
+        if (origRec.freq) {
+          const nextStart = addStep(occStart, origRec.freq, origRec.interval);
+          const tail = tailRule(origRec, occIndex + 1);
+          if ((tail.recurrence_count ?? 1) > 0) {
+            const duration = new Date(editing.ends_at).getTime() - new Date(editing.starts_at).getTime();
+            const tailPayload = {
+              unit_id: unitId,
+              title: editing.title,
+              description: editing.description,
+              location_text: editing.location_text,
+              location_place_id: editing.location_place_id,
+              location_lat: editing.location_lat,
+              location_lng: editing.location_lng,
+              all_day: editing.all_day,
+              starts_at: nextStart.toISOString(),
+              ends_at: new Date(nextStart.getTime() + duration).toISOString(),
+              recurrence_freq: origRec.freq,
+              recurrence_interval: origRec.interval,
+              recurrence_count: tail.recurrence_count,
+              recurrence_until: tail.recurrence_until,
+              series_id: seriesId,
+              created_by: u.user.id,
+            };
+            const { error: rErr } = await supabase.from("events").insert(tailPayload);
+            if (rErr) return toast.error(rErr.message);
+          }
+        }
+      }
+    }
+    setScopeOpen(false);
+    onOpenChange(false);
+    onSaved();
+  };
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
-        <DialogHeader><DialogTitle>{editing ? "Edit event" : "New event"}</DialogTitle></DialogHeader>
-        <div className="space-y-3">
-          <div className="space-y-1.5">
-            <Label>Title</Label>
-            <Input value={title} onChange={(e) => setTitle(e.target.value)} />
-          </div>
-          <div className="space-y-1.5">
-            <Label>Description</Label>
-            <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} />
-          </div>
-          <div className="space-y-1.5">
-            <Label>Location</Label>
-            <PlacesAutocomplete value={place} onChange={setPlace} />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
+    <>
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>{editing ? "Edit event" : "New event"}</DialogTitle></DialogHeader>
+          <div className="space-y-3">
             <div className="space-y-1.5">
-              <Label>Starts</Label>
-              <Input type="datetime-local" value={starts} onChange={(e) => setStarts(e.target.value)} />
+              <Label>Title</Label>
+              <Input value={title} onChange={(e) => setTitle(e.target.value)} />
             </div>
             <div className="space-y-1.5">
-              <Label>Ends</Label>
-              <Input type="datetime-local" value={ends} onChange={(e) => setEnds(e.target.value)} />
+              <Label>Description</Label>
+              <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} />
             </div>
+            <div className="space-y-1.5">
+              <Label>Location</Label>
+              <PlacesAutocomplete value={place} onChange={setPlace} />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label>Starts</Label>
+                <Input type="datetime-local" value={starts} onChange={(e) => setStarts(e.target.value)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Ends</Label>
+                <Input type="datetime-local" value={ends} onChange={(e) => setEnds(e.target.value)} />
+              </div>
+            </div>
+            <RecurrenceFields value={recurrence} onChange={setRecurrence} />
           </div>
-          <RecurrenceFields value={recurrence} onChange={setRecurrence} />
-        </div>
-        <DialogFooter className="flex justify-between sm:justify-between gap-2">
-          {editing ? (
-            <Button variant="ghost" onClick={() => { onOpenChange(false); onDeleted(editing); }}>
-              <Trash2 className="h-4 w-4" /> Delete
-            </Button>
-          ) : <span />}
-          <div className="flex gap-2">
-            {editing && (
-              <Button variant="outline" onClick={() => onShare(editing)} title="Download .ics — add to Google, Apple, Outlook…">
-                <Share2 className="h-4 w-4" /> Share
+          <DialogFooter className="flex justify-between sm:justify-between gap-2">
+            {editing ? (
+              <Button variant="ghost" onClick={() => { onOpenChange(false); onDeleted(editing); }}>
+                <Trash2 className="h-4 w-4" /> Delete
               </Button>
-            )}
-            <Button onClick={save}>{editing ? "Save" : "Create"}</Button>
-          </div>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+            ) : <span />}
+            <div className="flex gap-2">
+              {editing && (
+                <Button variant="outline" onClick={() => onShare(editing)} title="Download .ics — add to Google, Apple, Outlook…">
+                  <Share2 className="h-4 w-4" /> Share
+                </Button>
+              )}
+              <Button onClick={save}>{editing ? "Save" : "Create"}</Button>
+            </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <RecurrenceScopeDialog
+        open={scopeOpen}
+        onOpenChange={setScopeOpen}
+        action="edit"
+        onConfirm={saveWithScope}
+      />
+    </>
   );
 }

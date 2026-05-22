@@ -12,8 +12,10 @@ import {
 } from "@/components/ui/dialog";
 import { Plus, Trash2, CheckSquare, Repeat } from "lucide-react";
 import { RecurrenceFields } from "@/components/recurrence-fields";
+import { RecurrenceScopeDialog, type RecurrenceScope } from "@/components/recurrence-scope-dialog";
 import { EMPTY_RECURRENCE, describeRecurrence, type Recurrence } from "@/lib/recurrence";
 import { toast } from "sonner";
+
 
 export const Route = createFileRoute("/_authenticated/app/u/$unitId/reminders")({
   component: TasksPage,
@@ -111,7 +113,10 @@ function TasksPage() {
     qc.invalidateQueries({ queryKey: ["reminders", unitId] });
   };
 
+  const [scopeTarget, setScopeTarget] = useState<Task | null>(null);
+
   const remove = async (t: Task) => {
+    if (t.series_id) { setScopeTarget(t); return; }
     const { error } = await supabase.rpc("soft_delete_reminder", { _id: t.id });
     if (error) return toast.error(error.message);
     qc.invalidateQueries({ queryKey: ["reminders", unitId] });
@@ -126,6 +131,26 @@ function TasksPage() {
       },
     });
   };
+
+  const removeWithScope = async (scope: RecurrenceScope) => {
+    const t = scopeTarget; if (!t) return;
+    let err: { message: string } | null = null;
+    if (scope === "this") {
+      ({ error: err } = await supabase.rpc("soft_delete_reminder", { _id: t.id }) as any);
+    } else if (scope === "future") {
+      ({ error: err } = await supabase.rpc("soft_delete_reminders_future", {
+        _series: t.series_id!, _from: t.due_at ?? new Date().toISOString(),
+      }) as any);
+    } else {
+      ({ error: err } = await supabase.rpc("soft_delete_series_reminder", { _series: t.series_id! }) as any);
+    }
+
+    setScopeTarget(null);
+    if (err) return toast.error(err.message);
+    qc.invalidateQueries({ queryKey: ["reminders", unitId] });
+    toast(`Deleted recurring task`);
+  };
+
 
   return (
     <div className="space-y-6">
@@ -183,9 +208,16 @@ function TasksPage() {
           )}
         </>
       )}
+      <RecurrenceScopeDialog
+        open={!!scopeTarget}
+        onOpenChange={(o) => { if (!o) setScopeTarget(null); }}
+        action="delete"
+        onConfirm={removeWithScope}
+      />
     </div>
   );
 }
+
 
 function TaskRow({
   task, onToggle, onDelete,

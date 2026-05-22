@@ -551,9 +551,17 @@ export type Database = {
       restore_reminder: { Args: { _id: string }; Returns: undefined }
       soft_delete_event: { Args: { _id: string }; Returns: undefined }
       soft_delete_expense: { Args: { _id: string }; Returns: undefined }
+      soft_delete_expenses_future: {
+        Args: { _from: string; _series: string }
+        Returns: number
+      }
       soft_delete_list: { Args: { _id: string }; Returns: undefined }
       soft_delete_list_item: { Args: { _id: string }; Returns: undefined }
       soft_delete_reminder: { Args: { _id: string }; Returns: undefined }
+      soft_delete_reminders_future: {
+        Args: { _from: string; _series: string }
+        Returns: number
+      }
       soft_delete_series_event: {
         Args: { _series: string }
         Returns: undefined
@@ -565,6 +573,10 @@ export type Database = {
       soft_delete_series_reminder: {
         Args: { _series: string }
         Returns: undefined
+      }
+      update_reminders_future: {
+        Args: { _all?: boolean; _from: string; _patch: Json; _series: string }
+        Returns: number
       }
     }
     Enums: {

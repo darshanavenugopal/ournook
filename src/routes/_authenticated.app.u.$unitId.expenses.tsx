@@ -13,7 +13,9 @@ import {
 } from "@/components/ui/dialog";
 import { Plus, Trash2, Repeat } from "lucide-react";
 import { RecurrenceFields } from "@/components/recurrence-fields";
+import { RecurrenceScopeDialog, type RecurrenceScope } from "@/components/recurrence-scope-dialog";
 import { EMPTY_RECURRENCE, describeRecurrence, type Recurrence } from "@/lib/recurrence";
+
 import { toast } from "sonner";
 import { TOP_CURRENCIES, REST_CURRENCIES, formatAmount } from "@/lib/currencies";
 
@@ -112,21 +114,43 @@ function ExpensesPage() {
     qc.invalidateQueries({ queryKey: ["expenses", unitId] });
   };
 
-  const remove = async (id: string, label: string) => {
-    const { error } = await supabase.rpc("soft_delete_expense", { _id: id });
+  const [scopeTarget, setScopeTarget] = useState<Expense | null>(null);
+
+  const remove = async (e: Expense) => {
+    if (e.series_id) { setScopeTarget(e); return; }
+    const { error } = await supabase.rpc("soft_delete_expense", { _id: e.id });
     if (error) return toast.error(error.message);
     qc.invalidateQueries({ queryKey: ["expenses", unitId] });
-    toast(`Deleted "${label}"`, {
+    toast(`Deleted "${e.description}"`, {
       action: {
         label: "Undo",
         onClick: async () => {
-          const { error: rErr } = await supabase.rpc("restore_expense", { _id: id });
+          const { error: rErr } = await supabase.rpc("restore_expense", { _id: e.id });
           if (rErr) return toast.error(rErr.message);
           qc.invalidateQueries({ queryKey: ["expenses", unitId] });
         },
       },
     });
   };
+
+  const removeWithScope = async (scope: RecurrenceScope) => {
+    const e = scopeTarget; if (!e) return;
+    let err: { message: string } | null = null;
+    if (scope === "this") {
+      ({ error: err } = await supabase.rpc("soft_delete_expense", { _id: e.id }) as any);
+    } else if (scope === "future") {
+      ({ error: err } = await supabase.rpc("soft_delete_expenses_future", {
+        _series: e.series_id!, _from: e.created_at,
+      }) as any);
+    } else {
+      ({ error: err } = await supabase.rpc("soft_delete_series_expense", { _series: e.series_id! }) as any);
+    }
+    setScopeTarget(null);
+    if (err) return toast.error(err.message);
+    qc.invalidateQueries({ queryKey: ["expenses", unitId] });
+    toast(`Deleted recurring expense`);
+  };
+
 
   return (
     <div className="space-y-6">
@@ -208,9 +232,10 @@ function ExpensesPage() {
                     {e.status === "open" && (
                       <Button size="sm" variant="outline" onClick={() => settle(e.id)}>Settle</Button>
                     )}
-                    <Button size="icon" variant="ghost" onClick={() => remove(e.id, e.description)}>
+                    <Button size="icon" variant="ghost" onClick={() => remove(e)}>
                       <Trash2 className="h-4 w-4" />
                     </Button>
+
                   </div>
                 </div>
               </div>
@@ -218,9 +243,16 @@ function ExpensesPage() {
           })}
         </div>
       )}
+      <RecurrenceScopeDialog
+        open={!!scopeTarget}
+        onOpenChange={(o) => { if (!o) setScopeTarget(null); }}
+        action="delete"
+        onConfirm={removeWithScope}
+      />
     </div>
   );
 }
+
 
 function AddExpenseDialog({
   unitId, members, defaultCurrency,

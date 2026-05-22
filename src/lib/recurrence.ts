@@ -71,3 +71,37 @@ export function expandOccurrences(
   }
   return out;
 }
+
+/**
+ * Truncate a series so the original ends before `occurrenceStart`.
+ * Returns the patch to apply to the original template row.
+ * If the rule used `count`, we keep only the occurrences before this one.
+ */
+export function truncateRule(
+  r: Recurrence,
+  occurrenceIndex: number,
+  occurrenceStart: Date,
+): { recurrence_count: number | null; recurrence_until: string | null } {
+  if (r.count != null) {
+    // Keep occurrences [0, occurrenceIndex)
+    return { recurrence_count: Math.max(0, occurrenceIndex), recurrence_until: null };
+  }
+  // Until = 1ms before this occurrence
+  const until = new Date(occurrenceStart.getTime() - 1).toISOString();
+  return { recurrence_count: null, recurrence_until: until };
+}
+
+/**
+ * Build the rule for a new "tail" template that starts at occurrenceIndex.
+ * Caps preserve the remaining count or pass through `until`.
+ */
+export function tailRule(
+  r: Recurrence,
+  occurrenceIndex: number,
+): { recurrence_count: number | null; recurrence_until: string | null } {
+  if (r.count != null) {
+    return { recurrence_count: Math.max(1, r.count - occurrenceIndex), recurrence_until: null };
+  }
+  return { recurrence_count: null, recurrence_until: r.until };
+}
+

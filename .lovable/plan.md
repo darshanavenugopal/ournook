@@ -1,75 +1,69 @@
+## Goal
 
-# Add recurring expenses, events & reminders
+When a user edits or deletes a recurring item, prompt them to choose the scope:
+1. **Only this** — one occurrence
+2. **This and future** — current occurrence + everything after
+3. **Entire series** — all occurrences past and future
 
-Add a shared recurrence model to **expenses**, **events**, and **reminders** so users can set things like "monthly rent", "weekly trash day", or "yearly anniversary".
+Applies to expenses, calendar events, and tasks/reminders.
 
-## What users will see
+## UX
 
-In each "Add expense / Add event / Add task" dialog, a new **Repeat** section:
+A reusable `<RecurrenceScopeDialog />` component:
+- Shown automatically when the user clicks Edit or Delete on an item whose `series_id` is not null.
+- Three radio options; default = "Only this".
+- For non-recurring items, the dialog is skipped and edit/delete runs as today.
 
-- **Repeats**: Never (default) · Daily · Weekly · Monthly · Yearly
-- **Every** `[N]` days/weeks/months/years (interval, default 1)
-- **Ends**: Never · After `[N]` occurrences · On `[date]`
+Edit dialogs (existing add forms reused for editing) gain an "edit mode" prop that pre-fills fields. After save, the chosen scope drives which rows are updated.
 
-Examples:
-- Rent → Monthly, every 1 month, never ends
-- Trash day → Weekly, every 1 week, never ends
-- Anniversary → Yearly, every 1 year, never ends
-- Gym membership → Monthly, every 1 month, ends after 12 occurrences
+## Per-entity semantics
 
-Items that are part of a series show a small "🔁 repeats monthly" badge. Editing/deleting a single instance prompts: **"Just this one"** or **"This and all future"**.
+### Reminders (real rows per occurrence, trigger generates next)
+- **Only this** — update only the clicked row.
+- **This and future** — update the clicked row + every non-completed, non-deleted row in `series_id` whose `due_at >= clicked.due_at`. Also update the recurrence rule fields on those rows so the trigger keeps the new cadence.
+- **Entire series** — same as above without the `due_at >=` filter.
+- Delete uses the same scoping: soft-delete just one, just future ones, or use existing `soft_delete_series_reminder` for all.
 
-## Data model (shared shape on all 3 tables)
+### Expenses (template row + materialized instances)
+- **Only this** — update one materialized expense row (description/amount/splits).
+- **This and future** — update the template row (description/amount/recurrence rule/splits). Past materialized rows are untouched; the cron uses the new template going forward.
+- **Entire series** — update template AND all non-settled materialized rows in the series.
+- Delete: only this → `soft_delete_expense`; future → soft-delete template + all materialized rows with `created_at >= clicked.created_at`; all → existing `soft_delete_series_expense`.
 
-Add to `expenses`, `events`, `reminders`:
+### Events (virtual occurrences from one template row)
+A series is represented by one row. To split it we create up to two more rows:
+- **Only this** — truncate the original template so it ends before the clicked occurrence; insert one standalone override row for the clicked occurrence (no recurrence); insert a new template starting from the next occurrence with the original rule + remaining count/until. All three share the original `series_id`.
+- **This and future** — truncate the original template so it ends before the clicked occurrence; insert a new template starting from the clicked occurrence with edited values + adjusted count/until. Same `series_id`.
+- **Entire series** — update the single template row.
+- Delete uses the same split logic: "only this" truncates + adds a tail; "future" just truncates; "all" uses `soft_delete_series_event`.
 
-| Column | Type | Purpose |
-|---|---|---|
-| `recurrence_freq` | text nullable | `daily` / `weekly` / `monthly` / `yearly`, NULL = one-off |
-| `recurrence_interval` | int default 1 | "every N units" |
-| `recurrence_count` | int nullable | max occurrences |
-| `recurrence_until` | timestamptz nullable | end date |
-| `series_id` | uuid nullable | groups all instances of one series |
-| `is_template` | bool default false | the original "rule" row, not shown in lists |
+"Truncate" means setting `recurrence_until` to one millisecond before the clicked occurrence, or reducing `recurrence_count` to the clicked occurrence's index, whichever the original rule used.
 
-A CHECK constraint ensures `recurrence_count` and `recurrence_until` are not both set.
+## Database changes
 
-## How instances are generated
+Three new SECURITY DEFINER RPCs (member-scoped via `is_unit_member`):
 
-Different per entity because the UX needs differ:
+```text
+update_reminders_future(_series uuid, _from timestamptz, _patch jsonb)
+soft_delete_reminders_future(_series uuid, _from timestamptz)
+soft_delete_expenses_future(_series uuid, _from timestamptz)
+```
 
-### Events (calendar) — virtual expansion
-Store only the template. The calendar view expands occurrences in-memory for the visible date range (cheap, standard iCal pattern). No DB rows per occurrence. Edits to "just this one" create a real override row linked by `series_id` + occurrence date.
+The "future events split" logic is implemented client-side (the calendar route already builds the new template payloads via Supabase inserts/updates), so no event-specific RPC is needed.
 
-### Reminders / tasks — generate next on completion
-Store the template + the current open instance. When the user marks the current one done, a trigger inserts the next occurrence (until count/until reached). Keeps "open tasks" list clean and avoids cluttering the future with hundreds of rows.
+No schema changes (the `series_id` / `is_template` / recurrence columns added earlier are sufficient).
 
-### Expenses — daily cron materializes due instances
-A `pg_cron` job runs daily and inserts an expense row for every recurring template whose next due date is today or past. This way balances stay accurate without pre-creating years of rows. Splits are copied from the template.
+## Frontend changes
 
-## Technical details
+- **New**: `src/components/recurrence-scope-dialog.tsx` — controlled radio dialog returning `"this" | "future" | "all"`.
+- **New helpers in `src/lib/recurrence.ts`**:
+  - `truncateRule(rule, occurrenceIndex)` → returns updated `{ count, until }` for the truncated original.
+  - `tailRule(rule, occurrenceIndex)` → returns `{ count, until }` for the new tail template.
+- **Edit support** in the three add-item dialogs (`expenses.tsx`, `reminders.tsx`, `calendar.tsx`): accept an `editing` prop + occurrence context, pre-fill state, branch save logic by chosen scope.
+- **List/calendar rows**: existing Edit and Delete buttons open the scope dialog first when `series_id` is set, then proceed.
 
-**Migration** (one):
-- Add the 6 columns above to `expenses`, `events`, `reminders`
-- Add `expense_splits.is_template` so template splits aren't double-counted in balances (skip rows where parent expense `is_template = true`)
-- New table `recurrence_overrides(series_id, occurrence_date, action, override_id)` for event "just this one" edits
-- New SQL function `next_occurrence(freq, interval, from_ts)` returning the next timestamp
-- New SQL function `materialize_due_expenses()` for cron
-- Trigger `reminders_on_complete` → inserts next occurrence
-- Enable `pg_cron` + schedule `materialize_due_expenses()` daily at 00:05 unit-local time (UTC for now; a follow-up can use `units.default_timezone`)
+## Out of scope (explicit)
 
-**Frontend**:
-- New `<RecurrenceFields>` component used in all 3 add dialogs
-- Update expense balance calculator to skip `is_template` rows
-- Update calendar (`_authenticated.app.u.$unitId.calendar.tsx`) to expand events in the visible window using a client-side `expandOccurrences(event, rangeStart, rangeEnd)` helper
-- Update reminder list, expense list, and event detail UIs to show a "🔁" badge + series info
-- Edit/delete confirmation dialog with "Just this one / This and future" choice
-
-**Out of scope (can follow up if needed):**
-- Complex RRULEs (e.g. "2nd Tuesday of every month", weekday-only). MVP supports only fixed-interval daily/weekly/monthly/yearly.
-- Timezone-aware cron per unit (uses UTC midnight initially).
-- Editing a past occurrence retroactively.
-
-## Open question
-
-Should "Edit this and all future" be in MVP, or just "Edit just this one" + "Delete entire series"? The former is the common-but-fiddly calendar UX; the latter is simpler and covers 90% of cases. **My recommendation: ship the simpler version first** (single override + delete-series), add "edit future" later if requested.
+- No exception/skip-date concept for events beyond the three-row split.
+- No "edit past occurrences" of expenses that have been settled.
+- No bulk UI for choosing a subset of dates — just the three scopes.
