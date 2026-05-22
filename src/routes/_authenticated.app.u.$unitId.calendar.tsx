@@ -12,10 +12,12 @@ import {
 import { Calendar as BigCalendar, dateFnsLocalizer, type View } from "react-big-calendar";
 import { format, parse, startOfWeek, getDay, isSameDay } from "date-fns";
 import { enUS } from "date-fns/locale";
-import { CalendarIcon, CheckSquare, List as ListIcon, MapPin, Plus, Trash2, ArrowDownUp, Download, Share2 } from "lucide-react";
+import { CalendarIcon, CheckSquare, List as ListIcon, MapPin, Plus, Trash2, ArrowDownUp, Download, Share2, Repeat } from "lucide-react";
 import { toast } from "sonner";
 import { PlacesAutocomplete, type PlaceValue } from "@/components/places-autocomplete";
 import { eventToIcs, eventsToIcs, downloadIcs } from "@/lib/ics";
+import { RecurrenceFields } from "@/components/recurrence-fields";
+import { EMPTY_RECURRENCE, describeRecurrence, expandOccurrences, type Recurrence } from "@/lib/recurrence";
 import "react-big-calendar/lib/css/react-big-calendar.css";
 
 export const Route = createFileRoute("/_authenticated/app/u/$unitId/calendar")({
