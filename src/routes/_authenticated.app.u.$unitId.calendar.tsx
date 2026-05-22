@@ -70,7 +70,10 @@ function CalendarPage() {
   const [selectedDay, setSelectedDay] = useState<Date | null>(null);
   const [sortDesc, setSortDesc] = useState(false);
   const [editing, setEditing] = useState<EventRow | null>(null);
+  const [editingOcc, setEditingOcc] = useState<{ index: number; start: Date } | null>(null);
   const [open, setOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<{ event: EventRow; index: number; start: Date } | null>(null);
+
 
   const { data: unit } = useQuery({
     queryKey: ["unit-name", unitId],
