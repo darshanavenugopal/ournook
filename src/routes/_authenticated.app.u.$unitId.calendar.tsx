@@ -184,7 +184,11 @@ function CalendarPage() {
     );
   }, [calItems, sortDesc]);
 
-  const remove = async (e: EventRow) => {
+  const remove = async (e: EventRow, occIndex = 0, occStart?: Date) => {
+    if (e.series_id) {
+      setDeleteTarget({ event: e, index: occIndex, start: occStart ?? new Date(e.starts_at) });
+      return;
+    }
     const { error } = await supabase.rpc("soft_delete_event", { _id: e.id });
     if (error) return toast.error(error.message);
     qc.invalidateQueries({ queryKey: ["events", unitId] });
@@ -199,6 +203,58 @@ function CalendarPage() {
       },
     });
   };
+
+  const rec = (e: EventRow): Recurrence => ({
+    freq: e.recurrence_freq as Recurrence["freq"],
+    interval: e.recurrence_interval,
+    count: e.recurrence_count,
+    until: e.recurrence_until,
+  });
+
+  const removeEventWithScope = async (scope: RecurrenceScope) => {
+    const t = deleteTarget; if (!t) return;
+    setDeleteTarget(null);
+    const { event: e, index, start } = t;
+    if (scope === "all") {
+      const { error } = await supabase.rpc("soft_delete_series_event", { _series: e.series_id! });
+      if (error) return toast.error(error.message);
+    } else {
+      // Truncate original to end before this occurrence
+      const trunc = truncateRule(rec(e), index, start);
+      const { error: uErr } = await supabase.from("events").update(trunc).eq("id", e.id);
+      if (uErr) return toast.error(uErr.message);
+
+      if (scope === "this") {
+        // Create a new tail template starting at next occurrence
+        const r = rec(e);
+        if (r.freq) {
+          const nextStart = addStep(start, r.freq, r.interval);
+          const tail = tailRule(r, index + 1);
+          if ((tail.recurrence_count ?? 1) > 0) {
+            const duration = new Date(e.ends_at).getTime() - new Date(e.starts_at).getTime();
+            const { data: u } = await supabase.auth.getUser();
+            await supabase.from("events").insert({
+              unit_id: e.unit_id, created_by: u.user?.id,
+              title: e.title, description: e.description,
+              location_text: e.location_text, location_place_id: e.location_place_id,
+              location_lat: e.location_lat, location_lng: e.location_lng,
+              all_day: e.all_day,
+              starts_at: nextStart.toISOString(),
+              ends_at: new Date(nextStart.getTime() + duration).toISOString(),
+              recurrence_freq: r.freq, recurrence_interval: r.interval,
+              recurrence_count: tail.recurrence_count, recurrence_until: tail.recurrence_until,
+              series_id: e.series_id,
+            });
+          }
+        }
+      }
+      // "future": original truncated, no tail.
+    }
+    qc.invalidateQueries({ queryKey: ["events", unitId] });
+    toast("Updated recurring event");
+  };
+
+
 
   const exportAll = () => {
     if (events.length === 0) return toast.error("No events to export.");
