@@ -13,7 +13,9 @@ import {
 } from "@/components/ui/dialog";
 import { Plus, Trash2, Repeat } from "lucide-react";
 import { RecurrenceFields } from "@/components/recurrence-fields";
+import { RecurrenceScopeDialog, type RecurrenceScope } from "@/components/recurrence-scope-dialog";
 import { EMPTY_RECURRENCE, describeRecurrence, type Recurrence } from "@/lib/recurrence";
+
 import { toast } from "sonner";
 import { TOP_CURRENCIES, REST_CURRENCIES, formatAmount } from "@/lib/currencies";
 
