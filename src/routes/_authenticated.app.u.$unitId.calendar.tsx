@@ -117,11 +117,29 @@ function CalendarPage() {
   }, [unitId, qc]);
 
   const calItems: CalItem[] = useMemo(() => {
-    const evItems: CalItem[] = events.map((e) => ({
-      kind: "event", id: e.id, title: e.title,
-      start: new Date(e.starts_at), end: new Date(e.ends_at),
-      allDay: e.all_day, resource: e,
-    }));
+    const rangeStart = new Date(date.getFullYear() - 1, 0, 1);
+    const rangeEnd = new Date(date.getFullYear() + 2, 11, 31);
+    const evItems: CalItem[] = [];
+    for (const e of events) {
+      const rec: Recurrence = {
+        freq: e.recurrence_freq as Recurrence["freq"],
+        interval: e.recurrence_interval,
+        count: e.recurrence_count,
+        until: e.recurrence_until,
+      };
+      const occs = expandOccurrences(
+        new Date(e.starts_at), new Date(e.ends_at),
+        rec, rangeStart, rangeEnd,
+      );
+      for (const o of occs) {
+        evItems.push({
+          kind: "event",
+          id: o.index === 0 ? e.id : `${e.id}::${o.index}`,
+          title: e.title, start: o.start, end: o.end,
+          allDay: e.all_day, resource: e,
+        });
+      }
+    }
     const taskItems: CalItem[] = tasks
       .filter((t) => t.due_at)
       .map((t) => {
@@ -133,7 +151,7 @@ function CalendarPage() {
         };
       });
     return [...evItems, ...taskItems];
-  }, [events, tasks]);
+  }, [events, tasks, date]);
 
   // Date -> count of items, for badge in month cell header
   const countsByDay = useMemo(() => {
