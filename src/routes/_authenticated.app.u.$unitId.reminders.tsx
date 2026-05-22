@@ -195,13 +195,20 @@ function TaskRow({
   onDelete: (t: Task) => void;
 }) {
   const done = !!task.completed_at;
+  const rec = describeRecurrence({
+    freq: task.recurrence_freq as Recurrence["freq"],
+    interval: task.recurrence_interval,
+    count: task.recurrence_count,
+    until: task.recurrence_until,
+  });
   return (
     <div className="flex items-start justify-between rounded-lg border border-border bg-card p-4 group">
       <div className="flex items-start gap-3 flex-1">
         <Checkbox checked={done} onCheckedChange={() => onToggle(task)} className="mt-1" />
         <div className="flex-1">
-          <div className={`font-medium ${done ? "line-through text-muted-foreground" : ""}`}>
+          <div className={`font-medium flex items-center gap-2 ${done ? "line-through text-muted-foreground" : ""}`}>
             {task.title}
+            {rec && <Repeat className="h-3.5 w-3.5 text-primary" aria-label={rec} />}
             {task.list_item_id && (
               <span className="ml-2 text-[10px] uppercase tracking-wide text-muted-foreground">
                 · from list
@@ -209,6 +216,7 @@ function TaskRow({
             )}
           </div>
           {task.notes && <div className="text-sm text-muted-foreground whitespace-pre-wrap">{task.notes}</div>}
+          {rec && <div className="mt-0.5 text-xs text-primary">{rec}</div>}
           {task.due_at && (
             <div className="mt-1 text-xs text-muted-foreground">
               Due {new Date(task.due_at).toLocaleString()}
