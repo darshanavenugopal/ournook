@@ -17,8 +17,10 @@ import { toast } from "sonner";
 import { PlacesAutocomplete, type PlaceValue } from "@/components/places-autocomplete";
 import { eventToIcs, eventsToIcs, downloadIcs } from "@/lib/ics";
 import { RecurrenceFields } from "@/components/recurrence-fields";
-import { EMPTY_RECURRENCE, describeRecurrence, expandOccurrences, type Recurrence } from "@/lib/recurrence";
+import { RecurrenceScopeDialog, type RecurrenceScope } from "@/components/recurrence-scope-dialog";
+import { EMPTY_RECURRENCE, describeRecurrence, expandOccurrences, truncateRule, tailRule, addStep, type Recurrence } from "@/lib/recurrence";
 import "react-big-calendar/lib/css/react-big-calendar.css";
+
 
 export const Route = createFileRoute("/_authenticated/app/u/$unitId/calendar")({
   component: CalendarPage,
