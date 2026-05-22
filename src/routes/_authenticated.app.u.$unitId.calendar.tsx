@@ -721,6 +721,3 @@ function EventDialog({
     </>
   );
 }
-
-  );
-}
