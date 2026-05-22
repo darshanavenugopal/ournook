@@ -139,11 +139,12 @@ function TasksPage() {
       ({ error: err } = await supabase.rpc("soft_delete_reminder", { _id: t.id }) as any);
     } else if (scope === "future") {
       ({ error: err } = await supabase.rpc("soft_delete_reminders_future", {
-        _series: t.series_id, _from: t.due_at ?? new Date().toISOString(),
+        _series: t.series_id!, _from: t.due_at ?? new Date().toISOString(),
       }) as any);
     } else {
-      ({ error: err } = await supabase.rpc("soft_delete_series_reminder", { _series: t.series_id }) as any);
+      ({ error: err } = await supabase.rpc("soft_delete_series_reminder", { _series: t.series_id! }) as any);
     }
+
     setScopeTarget(null);
     if (err) return toast.error(err.message);
     qc.invalidateQueries({ queryKey: ["reminders", unitId] });
