@@ -10,7 +10,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter,
 } from "@/components/ui/dialog";
-import { Plus, Trash2, CheckSquare } from "lucide-react";
+import { Plus, Trash2, CheckSquare, Repeat } from "lucide-react";
+import { RecurrenceFields } from "@/components/recurrence-fields";
+import { EMPTY_RECURRENCE, describeRecurrence, type Recurrence } from "@/lib/recurrence";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/app/u/$unitId/reminders")({
