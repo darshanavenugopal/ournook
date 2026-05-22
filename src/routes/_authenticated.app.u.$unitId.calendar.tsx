@@ -270,14 +270,15 @@ function CalendarPage() {
   const openItem = (it: CalItem) => {
     if (it.kind === "event") {
       setEditing(it.resource);
+      setEditingOcc({ index: it.occurrenceIndex, start: it.occurrenceStart });
       setOpen(true);
     } else {
-      // Tasks are managed on Tasks tab; show a hint so the user knows where to edit.
       toast(`Task: ${it.resource.title}`, {
         description: "Edit this task on the Tasks tab.",
       });
     }
   };
+
 
   return (
     <div className="space-y-4">
