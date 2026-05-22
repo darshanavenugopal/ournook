@@ -208,9 +208,16 @@ function TasksPage() {
           )}
         </>
       )}
+      <RecurrenceScopeDialog
+        open={!!scopeTarget}
+        onOpenChange={(o) => { if (!o) setScopeTarget(null); }}
+        action="delete"
+        onConfirm={removeWithScope}
+      />
     </div>
   );
 }
+
 
 function TaskRow({
   task, onToggle, onDelete,
