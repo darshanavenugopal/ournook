@@ -86,7 +86,7 @@ function ExpensesPage() {
   const balancesByCurrency = useMemo(() => {
     const out: Record<string, Record<string, number>> = {};
     for (const e of expenses) {
-      if (e.status === "settled") continue;
+      if (e.status === "settled" || e.is_template) continue;
       const cur = e.currency || "INR";
       if (!out[cur]) {
         out[cur] = {};
