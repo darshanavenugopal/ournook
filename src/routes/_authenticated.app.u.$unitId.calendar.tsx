@@ -54,8 +54,9 @@ type ReminderRow = {
 };
 
 type CalItem =
-  | { kind: "event"; id: string; title: string; start: Date; end: Date; allDay: boolean; resource: EventRow }
+  | { kind: "event"; id: string; title: string; start: Date; end: Date; allDay: boolean; resource: EventRow; occurrenceIndex: number; occurrenceStart: Date }
   | { kind: "task"; id: string; title: string; start: Date; end: Date; allDay: boolean; resource: ReminderRow };
+
 
 const locales = { "en-US": enUS };
 const localizer = dateFnsLocalizer({ format, parse, startOfWeek, getDay, locales });
