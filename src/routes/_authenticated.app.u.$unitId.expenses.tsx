@@ -173,35 +173,49 @@ function ExpensesPage() {
         />
       </div>
 
-      {expenses.length === 0 ? (
+      {expenses.filter((e) => !e.is_template).length === 0 ? (
         <p className="text-center text-muted-foreground py-12">No expenses yet.</p>
       ) : (
         <div className="space-y-2">
-          {expenses.map((e) => (
-            <div key={e.id} className={`rounded-lg border border-border bg-card p-4 ${e.status === "settled" ? "opacity-60" : ""}`}>
-              <div className="flex items-start justify-between">
-                <div>
-                  <div className="font-medium">{e.description}</div>
-                  <div className="text-sm text-muted-foreground">
-                    Paid by {nameOf(e.paid_by)} · {new Date(e.created_at).toLocaleDateString()}
-                    {e.status === "settled" && " · settled"}
+          {expenses.filter((e) => !e.is_template).map((e) => {
+            // Find recurring template metadata via series_id
+            const template = e.series_id ? expenses.find((t) => t.is_template && t.series_id === e.series_id) : null;
+            const rec = template ? describeRecurrence({
+              freq: template.recurrence_freq as Recurrence["freq"],
+              interval: template.recurrence_interval,
+              count: template.recurrence_count,
+              until: template.recurrence_until,
+            }) : null;
+            return (
+              <div key={e.id} className={`rounded-lg border border-border bg-card p-4 ${e.status === "settled" ? "opacity-60" : ""}`}>
+                <div className="flex items-start justify-between">
+                  <div>
+                    <div className="font-medium flex items-center gap-2">
+                      {e.description}
+                      {rec && <Repeat className="h-3.5 w-3.5 text-primary" aria-label={rec} />}
+                    </div>
+                    <div className="text-sm text-muted-foreground">
+                      Paid by {nameOf(e.paid_by)} · {new Date(e.created_at).toLocaleDateString()}
+                      {e.status === "settled" && " · settled"}
+                    </div>
+                    {rec && <div className="mt-0.5 text-xs text-primary">{rec}</div>}
+                    <div className="mt-1 text-xs text-muted-foreground">
+                      Split: {e.expense_splits.map((s) => `${nameOf(s.user_id)} ${s.percentage}%`).join(" · ")}
+                    </div>
                   </div>
-                  <div className="mt-1 text-xs text-muted-foreground">
-                    Split: {e.expense_splits.map((s) => `${nameOf(s.user_id)} ${s.percentage}%`).join(" · ")}
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono">{formatAmount(Number(e.amount), e.currency || "INR")}</span>
+                    {e.status === "open" && (
+                      <Button size="sm" variant="outline" onClick={() => settle(e.id)}>Settle</Button>
+                    )}
+                    <Button size="icon" variant="ghost" onClick={() => remove(e.id, e.description)}>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
                   </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="font-mono">{formatAmount(Number(e.amount), e.currency || "INR")}</span>
-                  {e.status === "open" && (
-                    <Button size="sm" variant="outline" onClick={() => settle(e.id)}>Settle</Button>
-                  )}
-                  <Button size="icon" variant="ghost" onClick={() => remove(e.id, e.description)}>
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
