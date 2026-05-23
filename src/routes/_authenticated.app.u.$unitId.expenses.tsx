@@ -273,6 +273,8 @@ function AddExpenseDialog({
   const [paidBy, setPaidBy] = useState<string>("");
   const [splits, setSplits] = useState<Record<string, string>>({});
   const [recurrence, setRecurrence] = useState<Recurrence>(EMPTY_RECURRENCE);
+  const [expenseDate, setExpenseDate] = useState<Date>(new Date());
+  const [dateOpen, setDateOpen] = useState(false);
 
   const initialize = () => {
     if (members.length === 0) return;
@@ -283,7 +285,9 @@ function AddExpenseDialog({
     setPaidBy(members[0].user_id);
     setCurrency(defaultCurrency);
     setRecurrence(EMPTY_RECURRENCE);
+    setExpenseDate(new Date());
   };
+
 
   const total = Object.values(splits).reduce((a, b) => a + (Number(b) || 0), 0);
 
