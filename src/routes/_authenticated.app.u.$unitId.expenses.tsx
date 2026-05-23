@@ -303,6 +303,8 @@ function AddExpenseDialog({
 
     // If recurring: create a template (is_template=true) — cron will materialize instances.
     // Also create the FIRST instance immediately so the user sees something right away.
+    const expenseDateIso = expenseDate.toISOString();
+
     if (isRecurring) {
       const { data: tpl, error: tErr } = await supabase.from("expenses").insert({
         unit_id: unitId, description: description.trim(), amount: Number(amount),
@@ -311,6 +313,7 @@ function AddExpenseDialog({
         recurrence_freq: recurrence.freq, recurrence_interval: recurrence.interval,
         recurrence_count: recurrence.count, recurrence_until: recurrence.until,
         next_occurrence_at: new Date().toISOString(),
+        expense_date: expenseDateIso,
       }).select().single();
       if (tErr) return toast.error(tErr.message);
       const { error: tsErr } = await supabase.from("expense_splits").insert(
@@ -325,7 +328,9 @@ function AddExpenseDialog({
       unit_id: unitId, description: description.trim(), amount: Number(amount),
       paid_by: paidBy, created_by: u.user.id, currency,
       series_id: seriesId,
+      expense_date: expenseDateIso,
     }).select().single();
+
     if (error) return toast.error(error.message);
     const rows = splitRows.map(([uid, pct]) => ({
       expense_id: exp.id, unit_id: unitId, user_id: uid, percentage: Number(pct),
