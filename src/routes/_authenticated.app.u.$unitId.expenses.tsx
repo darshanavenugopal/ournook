@@ -190,7 +190,8 @@ function ExpensesPage() {
         </p>
       </div>
 
-      <div className="flex justify-end">
+      <div className="flex flex-wrap justify-end gap-2">
+        <ExportExpensesDialog unitId={unitId} members={members} />
         <AddExpenseDialog
           unitId={unitId}
           members={members}
