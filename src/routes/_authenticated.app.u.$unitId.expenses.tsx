@@ -376,6 +376,31 @@ function AddExpenseDialog({
             </div>
           </div>
           <div className="space-y-1.5">
+            <Label>Date</Label>
+            <Popover open={dateOpen} onOpenChange={setDateOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={cn("w-full justify-start text-left font-normal", !expenseDate && "text-muted-foreground")}
+                >
+                  <CalendarIcon className="mr-2 h-4 w-4" />
+                  {expenseDate ? format(expenseDate, "PPP") : <span>Pick a date</span>}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar
+                  mode="single"
+                  selected={expenseDate}
+                  onSelect={(d) => { if (d) { setExpenseDate(d); setDateOpen(false); } }}
+                  initialFocus
+                  className={cn("p-3 pointer-events-auto")}
+                />
+              </PopoverContent>
+            </Popover>
+          </div>
+
+          <div className="space-y-1.5">
             <Label>Paid by</Label>
             <Select value={paidBy} onValueChange={setPaidBy}>
               <SelectTrigger><SelectValue /></SelectTrigger>
