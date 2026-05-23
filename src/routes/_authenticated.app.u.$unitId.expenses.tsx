@@ -34,12 +34,13 @@ type Member = { user_id: string; profile: Profile | null };
 type Split = { user_id: string; percentage: number };
 type Expense = {
   id: string; description: string; amount: number; paid_by: string;
-  status: string; created_at: string; currency: string;
+  status: string; created_at: string; expense_date: string; currency: string;
   expense_splits: Split[];
   series_id: string | null; is_template: boolean;
   recurrence_freq: string | null; recurrence_interval: number;
   recurrence_count: number | null; recurrence_until: string | null;
 };
+
 
 function ExpensesPage() {
   const { unitId } = useParams({ from: "/_authenticated/app/u/$unitId/expenses" });
