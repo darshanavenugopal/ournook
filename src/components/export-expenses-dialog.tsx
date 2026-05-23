@@ -25,6 +25,7 @@ type ExportRow = {
   paid_by: string;
   status: string;
   created_at: string;
+  expense_date: string;
   is_template: boolean;
   series_id: string | null;
   recurrence_freq: string | null;
@@ -33,6 +34,7 @@ type ExportRow = {
   recurrence_until: string | null;
   expense_splits: { user_id: string; percentage: number }[];
 };
+
 
 export function ExportExpensesDialog({
   unitId, unitName, members,
@@ -57,10 +59,10 @@ export function ExportExpensesDialog({
     try {
       let q = supabase
         .from("expenses")
-        .select("id, description, amount, paid_by, status, created_at, currency, series_id, is_template, recurrence_freq, recurrence_interval, recurrence_count, recurrence_until, expense_splits(user_id, percentage)")
+        .select("id, description, amount, paid_by, status, created_at, expense_date, currency, series_id, is_template, recurrence_freq, recurrence_interval, recurrence_count, recurrence_until, expense_splits(user_id, percentage)")
         .eq("unit_id", unitId)
         .is("deleted_at", null)
-        .order("created_at", { ascending: false });
+        .order("expense_date", { ascending: false });
 
       if (!includeTemplates) q = q.eq("is_template", false);
       if (!includeSettled) q = q.neq("status", "settled");
@@ -70,8 +72,9 @@ export function ExportExpensesDialog({
         // Include the whole "to" day.
         const toDate = new Date(to + "T00:00:00");
         toDate.setDate(toDate.getDate() + 1);
-        q = q.gte("created_at", fromIso).lt("created_at", toDate.toISOString());
+        q = q.gte("expense_date", fromIso).lt("expense_date", toDate.toISOString());
       }
+
 
       const { data, error } = await q;
       if (error) { toast.error(error.message); setBusy(false); return; }
@@ -108,7 +111,7 @@ export function ExportExpensesDialog({
           .map((s) => `${nameOf(s.user_id)}: ${s.percentage}%`)
           .join(" | ");
         return {
-          Date: format(new Date(r.created_at), "yyyy-MM-dd"),
+          Date: format(new Date(r.expense_date), "yyyy-MM-dd"),
           Description: r.is_template ? `${r.description} (template)` : r.description,
           Amount: Number(r.amount).toFixed(2),
           Currency: r.currency || "",

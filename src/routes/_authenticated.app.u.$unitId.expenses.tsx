@@ -11,11 +11,16 @@ import {
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter,
 } from "@/components/ui/dialog";
-import { Plus, Trash2, Repeat } from "lucide-react";
+import { Plus, Trash2, Repeat, Calendar as CalendarIcon } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
+import { format } from "date-fns";
+import { cn } from "@/lib/utils";
 import { RecurrenceFields } from "@/components/recurrence-fields";
 import { RecurrenceScopeDialog, type RecurrenceScope } from "@/components/recurrence-scope-dialog";
 import { EMPTY_RECURRENCE, describeRecurrence, type Recurrence } from "@/lib/recurrence";
 import { ExportExpensesDialog } from "@/components/export-expenses-dialog";
+
 
 import { toast } from "sonner";
 import { TOP_CURRENCIES, REST_CURRENCIES, formatAmount } from "@/lib/currencies";
@@ -29,12 +34,13 @@ type Member = { user_id: string; profile: Profile | null };
 type Split = { user_id: string; percentage: number };
 type Expense = {
   id: string; description: string; amount: number; paid_by: string;
-  status: string; created_at: string; currency: string;
+  status: string; created_at: string; expense_date: string; currency: string;
   expense_splits: Split[];
   series_id: string | null; is_template: boolean;
   recurrence_freq: string | null; recurrence_interval: number;
   recurrence_count: number | null; recurrence_until: string | null;
 };
+
 
 function ExpensesPage() {
   const { unitId } = useParams({ from: "/_authenticated/app/u/$unitId/expenses" });
@@ -76,7 +82,7 @@ function ExpensesPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("expenses")
-        .select("id, description, amount, paid_by, status, created_at, currency, series_id, is_template, recurrence_freq, recurrence_interval, recurrence_count, recurrence_until, expense_splits(user_id, percentage)")
+        .select("id, description, amount, paid_by, status, created_at, expense_date, currency, series_id, is_template, recurrence_freq, recurrence_interval, recurrence_count, recurrence_until, expense_splits(user_id, percentage)")
         .eq("unit_id", unitId)
         .is("deleted_at", null)
         .order("created_at", { ascending: false });
@@ -221,7 +227,7 @@ function ExpensesPage() {
                       {rec && <Repeat className="h-3.5 w-3.5 text-primary" aria-label={rec} />}
                     </div>
                     <div className="text-sm text-muted-foreground">
-                      Paid by {nameOf(e.paid_by)} · {new Date(e.created_at).toLocaleDateString()}
+                      Paid by {nameOf(e.paid_by)} · {new Date(e.expense_date).toLocaleDateString()}
                       {e.status === "settled" && " · settled"}
                     </div>
                     {rec && <div className="mt-0.5 text-xs text-primary">{rec}</div>}
@@ -267,6 +273,8 @@ function AddExpenseDialog({
   const [paidBy, setPaidBy] = useState<string>("");
   const [splits, setSplits] = useState<Record<string, string>>({});
   const [recurrence, setRecurrence] = useState<Recurrence>(EMPTY_RECURRENCE);
+  const [expenseDate, setExpenseDate] = useState<Date>(new Date());
+  const [dateOpen, setDateOpen] = useState(false);
 
   const initialize = () => {
     if (members.length === 0) return;
@@ -277,7 +285,9 @@ function AddExpenseDialog({
     setPaidBy(members[0].user_id);
     setCurrency(defaultCurrency);
     setRecurrence(EMPTY_RECURRENCE);
+    setExpenseDate(new Date());
   };
+
 
   const total = Object.values(splits).reduce((a, b) => a + (Number(b) || 0), 0);
 
@@ -293,6 +303,8 @@ function AddExpenseDialog({
 
     // If recurring: create a template (is_template=true) — cron will materialize instances.
     // Also create the FIRST instance immediately so the user sees something right away.
+    const expenseDateIso = expenseDate.toISOString();
+
     if (isRecurring) {
       const { data: tpl, error: tErr } = await supabase.from("expenses").insert({
         unit_id: unitId, description: description.trim(), amount: Number(amount),
@@ -301,6 +313,7 @@ function AddExpenseDialog({
         recurrence_freq: recurrence.freq, recurrence_interval: recurrence.interval,
         recurrence_count: recurrence.count, recurrence_until: recurrence.until,
         next_occurrence_at: new Date().toISOString(),
+        expense_date: expenseDateIso,
       }).select().single();
       if (tErr) return toast.error(tErr.message);
       const { error: tsErr } = await supabase.from("expense_splits").insert(
@@ -315,7 +328,9 @@ function AddExpenseDialog({
       unit_id: unitId, description: description.trim(), amount: Number(amount),
       paid_by: paidBy, created_by: u.user.id, currency,
       series_id: seriesId,
+      expense_date: expenseDateIso,
     }).select().single();
+
     if (error) return toast.error(error.message);
     const rows = splitRows.map(([uid, pct]) => ({
       expense_id: exp.id, unit_id: unitId, user_id: uid, percentage: Number(pct),
@@ -360,6 +375,31 @@ function AddExpenseDialog({
               </Select>
             </div>
           </div>
+          <div className="space-y-1.5">
+            <Label>Date</Label>
+            <Popover open={dateOpen} onOpenChange={setDateOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={cn("w-full justify-start text-left font-normal", !expenseDate && "text-muted-foreground")}
+                >
+                  <CalendarIcon className="mr-2 h-4 w-4" />
+                  {expenseDate ? format(expenseDate, "PPP") : <span>Pick a date</span>}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar
+                  mode="single"
+                  selected={expenseDate}
+                  onSelect={(d) => { if (d) { setExpenseDate(d); setDateOpen(false); } }}
+                  initialFocus
+                  className={cn("p-3 pointer-events-auto")}
+                />
+              </PopoverContent>
+            </Popover>
+          </div>
+
           <div className="space-y-1.5">
             <Label>Paid by</Label>
             <Select value={paidBy} onValueChange={setPaidBy}>

@@ -139,6 +139,7 @@ export type Database = {
           currency: string
           deleted_at: string | null
           description: string
+          expense_date: string
           id: string
           is_template: boolean
           next_occurrence_at: string | null
@@ -158,6 +159,7 @@ export type Database = {
           currency?: string
           deleted_at?: string | null
           description: string
+          expense_date?: string
           id?: string
           is_template?: boolean
           next_occurrence_at?: string | null
@@ -177,6 +179,7 @@ export type Database = {
           currency?: string
           deleted_at?: string | null
           description?: string
+          expense_date?: string
           id?: string
           is_template?: boolean
           next_occurrence_at?: string | null
