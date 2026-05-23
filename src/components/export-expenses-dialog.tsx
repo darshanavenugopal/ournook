@@ -111,7 +111,7 @@ export function ExportExpensesDialog({
           .map((s) => `${nameOf(s.user_id)}: ${s.percentage}%`)
           .join(" | ");
         return {
-          Date: format(new Date(r.created_at), "yyyy-MM-dd"),
+          Date: format(new Date(r.expense_date), "yyyy-MM-dd"),
           Description: r.is_template ? `${r.description} (template)` : r.description,
           Amount: Number(r.amount).toFixed(2),
           Currency: r.currency || "",
