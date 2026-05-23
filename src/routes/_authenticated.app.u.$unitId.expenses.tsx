@@ -15,6 +15,7 @@ import { Plus, Trash2, Repeat } from "lucide-react";
 import { RecurrenceFields } from "@/components/recurrence-fields";
 import { RecurrenceScopeDialog, type RecurrenceScope } from "@/components/recurrence-scope-dialog";
 import { EMPTY_RECURRENCE, describeRecurrence, type Recurrence } from "@/lib/recurrence";
+import { ExportExpensesDialog } from "@/components/export-expenses-dialog";
 
 import { toast } from "sonner";
 import { TOP_CURRENCIES, REST_CURRENCIES, formatAmount } from "@/lib/currencies";
@@ -189,7 +190,8 @@ function ExpensesPage() {
         </p>
       </div>
 
-      <div className="flex justify-end">
+      <div className="flex flex-wrap justify-end gap-2">
+        <ExportExpensesDialog unitId={unitId} members={members} />
         <AddExpenseDialog
           unitId={unitId}
           members={members}
