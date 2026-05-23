@@ -25,6 +25,7 @@ type ExportRow = {
   paid_by: string;
   status: string;
   created_at: string;
+  expense_date: string;
   is_template: boolean;
   series_id: string | null;
   recurrence_freq: string | null;
@@ -33,6 +34,7 @@ type ExportRow = {
   recurrence_until: string | null;
   expense_splits: { user_id: string; percentage: number }[];
 };
+
 
 export function ExportExpensesDialog({
   unitId, unitName, members,
