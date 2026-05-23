@@ -227,7 +227,7 @@ function ExpensesPage() {
                       {rec && <Repeat className="h-3.5 w-3.5 text-primary" aria-label={rec} />}
                     </div>
                     <div className="text-sm text-muted-foreground">
-                      Paid by {nameOf(e.paid_by)} · {new Date(e.created_at).toLocaleDateString()}
+                      Paid by {nameOf(e.paid_by)} · {new Date(e.expense_date).toLocaleDateString()}
                       {e.status === "settled" && " · settled"}
                     </div>
                     {rec && <div className="mt-0.5 text-xs text-primary">{rec}</div>}
