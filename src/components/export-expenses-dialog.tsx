@@ -59,10 +59,10 @@ export function ExportExpensesDialog({
     try {
       let q = supabase
         .from("expenses")
-        .select("id, description, amount, paid_by, status, created_at, currency, series_id, is_template, recurrence_freq, recurrence_interval, recurrence_count, recurrence_until, expense_splits(user_id, percentage)")
+        .select("id, description, amount, paid_by, status, created_at, expense_date, currency, series_id, is_template, recurrence_freq, recurrence_interval, recurrence_count, recurrence_until, expense_splits(user_id, percentage)")
         .eq("unit_id", unitId)
         .is("deleted_at", null)
-        .order("created_at", { ascending: false });
+        .order("expense_date", { ascending: false });
 
       if (!includeTemplates) q = q.eq("is_template", false);
       if (!includeSettled) q = q.neq("status", "settled");
@@ -72,8 +72,9 @@ export function ExportExpensesDialog({
         // Include the whole "to" day.
         const toDate = new Date(to + "T00:00:00");
         toDate.setDate(toDate.getDate() + 1);
-        q = q.gte("created_at", fromIso).lt("created_at", toDate.toISOString());
+        q = q.gte("expense_date", fromIso).lt("expense_date", toDate.toISOString());
       }
+
 
       const { data, error } = await q;
       if (error) { toast.error(error.message); setBusy(false); return; }
