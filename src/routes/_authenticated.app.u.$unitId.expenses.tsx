@@ -11,11 +11,16 @@ import {
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter,
 } from "@/components/ui/dialog";
-import { Plus, Trash2, Repeat } from "lucide-react";
+import { Plus, Trash2, Repeat, Calendar as CalendarIcon } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
+import { format } from "date-fns";
+import { cn } from "@/lib/utils";
 import { RecurrenceFields } from "@/components/recurrence-fields";
 import { RecurrenceScopeDialog, type RecurrenceScope } from "@/components/recurrence-scope-dialog";
 import { EMPTY_RECURRENCE, describeRecurrence, type Recurrence } from "@/lib/recurrence";
 import { ExportExpensesDialog } from "@/components/export-expenses-dialog";
+
 
 import { toast } from "sonner";
 import { TOP_CURRENCIES, REST_CURRENCIES, formatAmount } from "@/lib/currencies";
