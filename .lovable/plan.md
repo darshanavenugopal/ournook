@@ -1,41 +1,45 @@
-## Export expenses as a spreadsheet
 
-Add an "Export" button on the Expenses tab that downloads expenses as a CSV file (opens cleanly in Excel/Sheets, no extra dependencies, works on mobile).
+## Goal
 
-### UX
+Let users set/override the transaction date when adding an expense, instead of relying on `created_at`. Defaults to today.
 
-- New **Export** button in the Expenses page header next to "Add Expense".
-- Clicking opens a small dialog with:
-  - **Range** radio: "All time" (default) · "Date range"
-  - When "Date range" is picked: two date pickers (From / To), defaulted to first-of-month → today.
-  - Optional checkbox: "Include settled expenses" (default on).
-  - Optional checkbox: "Include recurring templates" (default off — templates aren't real spend).
-- Primary button: **Download CSV** → triggers browser download named `expenses-<unit>-<YYYY-MM-DD>.csv`.
+## Database
 
-### CSV columns
+Migration on `public.expenses`:
+- Add `expense_date timestamptz NOT NULL DEFAULT now()`.
+- Backfill existing rows: `UPDATE expenses SET expense_date = created_at`.
+- Index: `CREATE INDEX expenses_unit_date_idx ON expenses(unit_id, expense_date DESC)`.
 
-`Date, Description, Amount, Currency, Paid by, Status, Recurring, Split (member: %)`
+Recurring expenses: `materialize_due_expenses()` will be updated to also set `expense_date = t.next_occurrence_at` on the inserted instance (so generated occurrences carry the correct date).
 
-- `Date` = `created_at` in the unit's timezone, `YYYY-MM-DD`.
-- `Paid by` = member display name (resolved from existing `members` map already loaded on the page).
-- `Recurring` = "No" or e.g. "Every 2 weeks".
-- `Split` = joined string like `Alice: 50% | Bob: 50%` from `expense_splits`.
-- Rows sorted by date descending.
-- Proper CSV quoting/escaping for commas, quotes, newlines.
+No RLS changes — existing `expenses rw` policy covers the column.
 
-### Technical
+## UI — `AddExpenseDialog` (`src/routes/_authenticated.app.u.$unitId.expenses.tsx`)
 
-- New file `src/components/export-expenses-dialog.tsx` — dialog + form + download handler.
-- New helper `src/lib/csv.ts` — tiny `toCSV(rows, headers)` utility (no new npm deps).
-- In the export handler, fetch fresh data with the existing browser Supabase client:
-  - `expenses` filtered by `unit_id`, `deleted_at IS NULL`, optional `is_template=false`, optional `status != 'settled'`, optional `created_at` between range.
-  - `expense_splits` for those expense ids, joined client-side.
-  - Member display names from already-cached `members` query (refetch if missing).
-- Trigger download via Blob + `URL.createObjectURL` + temporary `<a download>`.
-- No backend / migration / server function changes.
+- New state `expenseDate: Date` initialized to `new Date()` (reset on dialog open in `initialize()`).
+- Add a compact inline date picker between the Amount/Currency row and "Paid by":
+  - Label: "Date"
+  - shadcn Popover + Button trigger showing `format(expenseDate, "PPP")` and a `CalendarIcon`.
+  - `PopoverContent` with `<Calendar mode="single" selected={expenseDate} onSelect={...} className="p-3 pointer-events-auto" />`.
+  - No min/max restriction (past or future allowed).
+- On submit, include `expense_date: expenseDate.toISOString()` in both the template insert (when recurring) and the immediate-instance insert.
 
-### Out of scope
+## UI — Expense list
 
-- XLSX format (CSV is universally supported and avoids adding `xlsx`/`exceljs` to the bundle). Can be added later if requested.
-- PDF export, email delivery, scheduled exports.
-- Exporting reminders/events (this task is expenses-only).
+In the expenses list render, replace `new Date(e.created_at).toLocaleDateString()` with `new Date(e.expense_date).toLocaleDateString()` so the displayed "date" matches what the user chose. `created_at` continues to be used for sort order (no change) to keep newest-added expenses on top; we can revisit sorting later if needed.
+
+## Export dialog
+
+`src/components/export-expenses-dialog.tsx`:
+- Use `expense_date` instead of `created_at` for the CSV "Date" column.
+- Date-range filter (when active) filters on `expense_date` instead of `created_at`.
+
+## Types
+
+`src/integrations/supabase/types.ts` will auto-regenerate after the migration — no manual edit.
+
+## Out of scope
+
+- Editing the date on existing expenses (only set at creation).
+- Changing balance/sort logic.
+- Time-of-day picker (date only, stored as midnight UTC of the chosen day via `Date` ISO string).
