@@ -123,6 +123,7 @@ function ExpensesPage() {
   };
 
   const [scopeTarget, setScopeTarget] = useState<Expense | null>(null);
+  const [editTarget, setEditTarget] = useState<Expense | null>(null);
 
   const remove = async (e: Expense) => {
     if (e.series_id) { setScopeTarget(e); return; }
