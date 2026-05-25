@@ -64,7 +64,7 @@ export function InviteMemberDialog({ unitId, inviterId, trigger }: Props) {
   const share = async () => {
     if (!inviteUrl) return;
     if (navigator.share) {
-      try { await navigator.share({ title: "Join my unit", url: inviteUrl }); } catch { /* dismissed */ }
+      try { await navigator.share({ title: "Join my nook", url: inviteUrl }); } catch { /* dismissed */ }
     } else {
       copy(inviteUrl);
     }
@@ -91,7 +91,7 @@ export function InviteMemberDialog({ unitId, inviterId, trigger }: Props) {
         </DialogHeader>
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            Share this link. When they sign up (or sign in) they'll be added to this unit automatically.
+            Share this link. When they sign up (or sign in) they'll be added to this nook automatically.
           </p>
 
           <div className="space-y-1.5">

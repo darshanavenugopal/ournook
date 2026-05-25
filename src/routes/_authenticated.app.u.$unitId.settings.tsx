@@ -152,7 +152,7 @@ function UnitSettingsPage() {
           </Link>
           <div>
             <div className="text-lg font-semibold">{unit?.name ?? "…"}</div>
-            <div className="text-xs text-muted-foreground">Unit settings</div>
+            <div className="text-xs text-muted-foreground">Nook settings</div>
           </div>
         </div>
       </header>

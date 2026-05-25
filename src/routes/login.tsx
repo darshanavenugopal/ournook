@@ -95,7 +95,7 @@ function LoginPage() {
         </Link>
         {hasInvite && (
           <div className="mb-4 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">
-            You've been invited to join a unit. Sign in or create an account to accept.
+            You've been invited to join a nook. Sign in or create an account to accept.
           </div>
         )}
         <Tabs defaultValue="signin">

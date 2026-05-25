@@ -74,7 +74,7 @@ function UnitPicker() {
         .filter((i) => (seenUnits.has(i.unit_id) ? false : (seenUnits.add(i.unit_id), true)))
         .map((i) => ({
           id: i.id, unit_id: i.unit_id, email: i.email,
-          unit_name: nameById.get(i.id) ?? "a unit",
+          unit_name: nameById.get(i.id) ?? "a nook",
         })) as Invite[];
     },
   });
@@ -153,7 +153,7 @@ function UnitPicker() {
       clearPendingInvite();
       if (unitId) {
         qc.invalidateQueries();
-        toast.success("Joined unit via invite link");
+        toast.success("Joined nook via invite link");
         navigate({ to: "/app/u/$unitId", params: { unitId } });
       }
     })();
@@ -172,7 +172,7 @@ function UnitPicker() {
     if (!unitId) return toast.error("That invite code isn't valid or has been used.");
     setCode(""); setCodeOpen(false);
     qc.invalidateQueries();
-    toast.success("Joined unit");
+    toast.success("Joined nook");
     navigate({ to: "/app/u/$unitId", params: { unitId } });
   };
 
@@ -216,7 +216,7 @@ function UnitPicker() {
         )}
 
         <div className="mb-4 flex items-center justify-between gap-2">
-          <h2 className="text-xl font-semibold">Your units</h2>
+          <h2 className="text-xl font-semibold">Your nooks</h2>
           <div className="flex items-center gap-2">
             <Dialog open={codeOpen} onOpenChange={setCodeOpen}>
               <DialogTrigger asChild>
@@ -239,20 +239,20 @@ function UnitPicker() {
                 </div>
                 <DialogFooter>
                   <Button onClick={submitCode} disabled={redeeming || !code.trim()}>
-                    {redeeming ? "Joining…" : "Join unit"}
+                    {redeeming ? "Joining…" : "Join nook"}
                   </Button>
                 </DialogFooter>
               </DialogContent>
             </Dialog>
             <Dialog open={createOpen} onOpenChange={setCreateOpen}>
               <DialogTrigger asChild>
-                <Button size="sm"><Plus className="h-4 w-4" /> New unit</Button>
+                <Button size="sm"><Plus className="h-4 w-4" /> New nook</Button>
               </DialogTrigger>
             <DialogContent>
-              <DialogHeader><DialogTitle>Create a new unit</DialogTitle></DialogHeader>
+              <DialogHeader><DialogTitle>Create a new nook</DialogTitle></DialogHeader>
               <div className="space-y-3">
                 <div className="space-y-1.5">
-                  <Label>Unit name</Label>
+                  <Label>Nook name</Label>
                   <Input
                     placeholder="e.g. The Sharmas, Apt 4B, Roomies"
                     value={newName}
@@ -278,7 +278,7 @@ function UnitPicker() {
               </div>
               <DialogFooter>
                 <Button onClick={createUnit} disabled={creating || !newName.trim()}>
-                  Create unit
+                  Create nook
                 </Button>
               </DialogFooter>
             </DialogContent>
@@ -291,7 +291,7 @@ function UnitPicker() {
         ) : units.length === 0 ? (
           <div className="rounded-lg border border-dashed border-border p-12 text-center">
             <Users className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
-            <p className="text-muted-foreground">No units yet. Create one to get started.</p>
+            <p className="text-muted-foreground">No nooks yet. Create one to get started.</p>
           </div>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">
