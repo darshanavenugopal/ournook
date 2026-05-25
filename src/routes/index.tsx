@@ -27,7 +27,7 @@ function Landing() {
         </h1>
         <p className="mt-6 text-lg text-muted-foreground">
           Shared lists that sync in real time. A fair expense ledger. Reminders
-          everyone can see. Private to your unit — never shared with anyone else.
+          everyone can see. Private to your nook — never shared with anyone else.
         </p>
         <div className="mt-10 flex justify-center gap-3">
           <Link to="/login">
