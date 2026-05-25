@@ -1,45 +1,45 @@
+## Edit expense via tap-to-open modal
 
-## Goal
+Add inline editing to the expenses ledger. Tapping any expense row opens a pre-filled modal; saving issues a targeted UPDATE on that expense row and its splits, then refreshes the list.
 
-Let users set/override the transaction date when adding an expense, instead of relying on `created_at`. Defaults to today.
+### UX
 
-## Database
+- Each expense row in `src/routes/_authenticated.app.u.$unitId.expenses.tsx` becomes clickable (cursor-pointer, keyboard accessible).
+- Clicking opens an "Edit expense" Dialog pre-filled with: description, amount, currency, expense_date, paid_by, and per-member split percentages.
+- Existing row controls (Settle, Delete) keep working and do NOT trigger edit — stop event propagation on those buttons.
+- Footer: "Cancel" + "Save changes". Validates splits sum to 100 (same as Add).
+- On save: toast success, close modal, invalidate `["expenses", unitId]`.
 
-Migration on `public.expenses`:
-- Add `expense_date timestamptz NOT NULL DEFAULT now()`.
-- Backfill existing rows: `UPDATE expenses SET expense_date = created_at`.
-- Index: `CREATE INDEX expenses_unit_date_idx ON expenses(unit_id, expense_date DESC)`.
+### Recurring expenses
 
-Recurring expenses: `materialize_due_expenses()` will be updated to also set `expense_date = t.next_occurrence_at` on the inserted instance (so generated occurrences carry the correct date).
+- For non-recurring expenses: straightforward update of the single row.
+- For expenses tied to a `series_id` (have a template parent): on save, show the existing `RecurrenceScopeDialog` ("this / future / all") — mirrors the delete pattern already used. MVP scope: only "this occurrence" is implemented in this round; "future" and "all" are deferred (button disabled or hidden) to avoid expanding scope. → I'll confirm below.
 
-No RLS changes — existing `expenses rw` policy covers the column.
+### Data writes (localized UPDATE)
 
-## UI — `AddExpenseDialog` (`src/routes/_authenticated.app.u.$unitId.expenses.tsx`)
+Per the user's note ("localized database UPDATE matching the row's Expense_ID"):
 
-- New state `expenseDate: Date` initialized to `new Date()` (reset on dialog open in `initialize()`).
-- Add a compact inline date picker between the Amount/Currency row and "Paid by":
-  - Label: "Date"
-  - shadcn Popover + Button trigger showing `format(expenseDate, "PPP")` and a `CalendarIcon`.
-  - `PopoverContent` with `<Calendar mode="single" selected={expenseDate} onSelect={...} className="p-3 pointer-events-auto" />`.
-  - No min/max restriction (past or future allowed).
-- On submit, include `expense_date: expenseDate.toISOString()` in both the template insert (when recurring) and the immediate-instance insert.
+1. `UPDATE expenses SET description, amount, currency, paid_by, expense_date WHERE id = :expenseId` (RLS already covers unit membership).
+2. Splits: `DELETE FROM expense_splits WHERE expense_id = :expenseId` then `INSERT` the new rows. (Simpler and consistent with how Add works — splits are 2 rows.)
+3. Do NOT touch `series_id`, `is_template`, recurrence fields, `status`, `created_at`, or the template row.
 
-## UI — Expense list
+No schema/migration changes. No new RPC.
 
-In the expenses list render, replace `new Date(e.created_at).toLocaleDateString()` with `new Date(e.expense_date).toLocaleDateString()` so the displayed "date" matches what the user chose. `created_at` continues to be used for sort order (no change) to keep newest-added expenses on top; we can revisit sorting later if needed.
+### Files
 
-## Export dialog
+- `src/routes/_authenticated.app.u.$unitId.expenses.tsx` — make rows clickable, add `EditExpenseDialog` controlled by selected expense state.
+- New `src/components/edit-expense-dialog.tsx` — extracted edit modal (keeps the route file manageable). Reuses `RecurrenceFields` is NOT needed (recurrence not editable in MVP). Uses `Calendar` + `Popover` for date, same currency selects as Add.
 
-`src/components/export-expenses-dialog.tsx`:
-- Use `expense_date` instead of `created_at` for the CSV "Date" column.
-- Date-range filter (when active) filters on `expense_date` instead of `created_at`.
+### Out of scope (call out)
 
-## Types
+- Editing recurrence rules of a series.
+- Bulk edit across a series (deferred — only single-occurrence edit in MVP).
+- Editing settled expenses is allowed (no special guard) — let me know if you want settled rows to be read-only.
 
-`src/integrations/supabase/types.ts` will auto-regenerate after the migration — no manual edit.
+### Question for you
 
-## Out of scope
+For an expense that's part of a recurring series, should "Save changes" edit:
+- (a) only this occurrence (simplest, my default), or
+- (b) prompt this/future/all like delete does?
 
-- Editing the date on existing expenses (only set at creation).
-- Changing balance/sort logic.
-- Time-of-day picker (date only, stored as midnight UTC of the chosen day via `Date` ISO string).
+I'll proceed with (a) unless you say otherwise.
