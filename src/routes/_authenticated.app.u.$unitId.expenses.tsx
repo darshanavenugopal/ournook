@@ -267,6 +267,12 @@ function ExpensesPage() {
         action="delete"
         onConfirm={removeWithScope}
       />
+      <EditExpenseDialog
+        unitId={unitId}
+        expense={editTarget}
+        members={members}
+        onOpenChange={(o) => { if (!o) setEditTarget(null); }}
+      />
     </div>
   );
 }
