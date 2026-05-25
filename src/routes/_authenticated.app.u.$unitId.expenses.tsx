@@ -221,7 +221,14 @@ function ExpensesPage() {
               until: template.recurrence_until,
             }) : null;
             return (
-              <div key={e.id} className={`rounded-lg border border-border bg-card p-4 ${e.status === "settled" ? "opacity-60" : ""}`}>
+              <div
+                key={e.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => setEditTarget(e)}
+                onKeyDown={(ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); setEditTarget(e); } }}
+                className={`rounded-lg border border-border bg-card p-4 cursor-pointer hover:bg-accent/30 transition-colors ${e.status === "settled" ? "opacity-60" : ""}`}
+              >
                 <div className="flex items-start justify-between">
                   <div>
                     <div className="font-medium flex items-center gap-2">
@@ -237,12 +244,13 @@ function ExpensesPage() {
                       Split: {e.expense_splits.map((s) => `${nameOf(s.user_id)} ${s.percentage}%`).join(" · ")}
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2" onClick={(ev) => ev.stopPropagation()}>
                     <span className="font-mono">{formatAmount(Number(e.amount), e.currency || "INR")}</span>
                     {e.status === "open" && (
                       <Button size="sm" variant="outline" onClick={() => settle(e.id)}>Settle</Button>
                     )}
                     <Button size="icon" variant="ghost" onClick={() => remove(e)}>
+
                       <Trash2 className="h-4 w-4" />
                     </Button>
 
