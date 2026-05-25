@@ -20,6 +20,7 @@ import { RecurrenceFields } from "@/components/recurrence-fields";
 import { RecurrenceScopeDialog, type RecurrenceScope } from "@/components/recurrence-scope-dialog";
 import { EMPTY_RECURRENCE, describeRecurrence, type Recurrence } from "@/lib/recurrence";
 import { ExportExpensesDialog } from "@/components/export-expenses-dialog";
+import { EditExpenseDialog } from "@/components/edit-expense-dialog";
 
 
 import { toast } from "sonner";
