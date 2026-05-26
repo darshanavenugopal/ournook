@@ -590,9 +590,12 @@ function EventDialog({
 
 
   const saveWithScope = async (scope: RecurrenceScope) => {
+    if (saving) return;
     const v = validate(); if (!v || !editing) return;
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) return;
+    setSaving(true);
+    try {
     const seriesId = editing.series_id!;
     const occIndex = editingOccurrence?.index ?? 0;
     const occStart = editingOccurrence?.start ?? new Date(editing.starts_at);
