@@ -309,55 +309,59 @@ function AddExpenseDialog({
   const total = Object.values(splits).reduce((a, b) => a + (Number(b) || 0), 0);
 
   const submit = async () => {
+    if (saving) return;
     if (!description.trim() || !amount || !paidBy) return;
     if (Math.abs(total - 100) > 0.5) return toast.error("Splits must add up to 100%.");
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) return;
 
-    const isRecurring = !!recurrence.freq;
-    const seriesId = isRecurring ? crypto.randomUUID() : null;
-    const splitRows = Object.entries(splits).filter(([, v]) => Number(v) > 0);
+    setSaving(true);
+    try {
+      const isRecurring = !!recurrence.freq;
+      const seriesId = isRecurring ? crypto.randomUUID() : null;
+      const splitRows = Object.entries(splits).filter(([, v]) => Number(v) > 0);
+      const expenseDateIso = expenseDate.toISOString();
 
-    // If recurring: create a template (is_template=true) — cron will materialize instances.
-    // Also create the FIRST instance immediately so the user sees something right away.
-    const expenseDateIso = expenseDate.toISOString();
+      if (isRecurring) {
+        const { data: tpl, error: tErr } = await supabase.from("expenses").insert({
+          unit_id: unitId, description: description.trim(), amount: Number(amount),
+          paid_by: paidBy, created_by: u.user.id, currency,
+          is_template: true, series_id: seriesId,
+          recurrence_freq: recurrence.freq, recurrence_interval: recurrence.interval,
+          recurrence_count: recurrence.count, recurrence_until: recurrence.until,
+          next_occurrence_at: new Date().toISOString(),
+          expense_date: expenseDateIso,
+        }).select().single();
+        if (tErr) return toast.error(tErr.message);
+        const { error: tsErr } = await supabase.from("expense_splits").insert(
+          splitRows.map(([uid, pct]) => ({
+            expense_id: tpl.id, unit_id: unitId, user_id: uid, percentage: Number(pct), is_template: true,
+          })),
+        );
+        if (tsErr) return toast.error(tsErr.message);
+      }
 
-    if (isRecurring) {
-      const { data: tpl, error: tErr } = await supabase.from("expenses").insert({
+      const { data: exp, error } = await supabase.from("expenses").insert({
         unit_id: unitId, description: description.trim(), amount: Number(amount),
         paid_by: paidBy, created_by: u.user.id, currency,
-        is_template: true, series_id: seriesId,
-        recurrence_freq: recurrence.freq, recurrence_interval: recurrence.interval,
-        recurrence_count: recurrence.count, recurrence_until: recurrence.until,
-        next_occurrence_at: new Date().toISOString(),
+        series_id: seriesId,
         expense_date: expenseDateIso,
       }).select().single();
-      if (tErr) return toast.error(tErr.message);
-      const { error: tsErr } = await supabase.from("expense_splits").insert(
-        splitRows.map(([uid, pct]) => ({
-          expense_id: tpl.id, unit_id: unitId, user_id: uid, percentage: Number(pct), is_template: true,
-        })),
-      );
-      if (tsErr) return toast.error(tsErr.message);
+
+      if (error) return toast.error(error.message);
+      const rows = splitRows.map(([uid, pct]) => ({
+        expense_id: exp.id, unit_id: unitId, user_id: uid, percentage: Number(pct),
+      }));
+      const { error: sErr } = await supabase.from("expense_splits").insert(rows);
+      if (sErr) return toast.error(sErr.message);
+      setOpen(false);
+      setDescription(""); setAmount(""); setSplits({}); setRecurrence(EMPTY_RECURRENCE);
+      qc.invalidateQueries({ queryKey: ["expenses", unitId] });
+    } finally {
+      setSaving(false);
     }
-
-    const { data: exp, error } = await supabase.from("expenses").insert({
-      unit_id: unitId, description: description.trim(), amount: Number(amount),
-      paid_by: paidBy, created_by: u.user.id, currency,
-      series_id: seriesId,
-      expense_date: expenseDateIso,
-    }).select().single();
-
-    if (error) return toast.error(error.message);
-    const rows = splitRows.map(([uid, pct]) => ({
-      expense_id: exp.id, unit_id: unitId, user_id: uid, percentage: Number(pct),
-    }));
-    const { error: sErr } = await supabase.from("expense_splits").insert(rows);
-    if (sErr) return toast.error(sErr.message);
-    setOpen(false);
-    setDescription(""); setAmount(""); setSplits({}); setRecurrence(EMPTY_RECURRENCE);
-    qc.invalidateQueries({ queryKey: ["expenses", unitId] });
   };
+
 
   return (
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (o) initialize(); }}>
