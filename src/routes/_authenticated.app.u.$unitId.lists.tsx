@@ -65,18 +65,26 @@ function ListsPage() {
     return () => { supabase.removeChannel(ch); };
   }, [unitId, qc]);
 
+  const [creating, setCreating] = useState(false);
   const createList = async () => {
+    if (creating) return;
     if (!newTitle.trim()) return;
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) return;
     const kind = newKind === "__custom" ? (customKind.trim() || "custom") : newKind;
-    const { error } = await supabase.from("lists").insert({
-      unit_id: unitId, title: newTitle.trim(), kind, created_by: u.user.id,
-    });
-    if (error) return toast.error(error.message);
-    setNewTitle(""); setNewKind("todo"); setCustomKind(""); setOpen(false);
-    qc.invalidateQueries({ queryKey: ["lists", unitId] });
+    setCreating(true);
+    try {
+      const { error } = await supabase.from("lists").insert({
+        unit_id: unitId, title: newTitle.trim(), kind, created_by: u.user.id,
+      });
+      if (error) return toast.error(error.message);
+      setNewTitle(""); setNewKind("todo"); setCustomKind(""); setOpen(false);
+      qc.invalidateQueries({ queryKey: ["lists", unitId] });
+    } finally {
+      setCreating(false);
+    }
   };
+
 
   return (
     <div className="space-y-6">
