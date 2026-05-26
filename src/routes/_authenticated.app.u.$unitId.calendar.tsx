@@ -504,6 +504,7 @@ function EventDialog({
   const [ends, setEnds] = useState("");
   const [recurrence, setRecurrence] = useState<Recurrence>(EMPTY_RECURRENCE);
   const [scopeOpen, setScopeOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (editing) {
