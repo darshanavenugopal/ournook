@@ -185,7 +185,7 @@ function TasksPage() {
               </p>
               <RecurrenceFields value={recurrence} onChange={setRecurrence} />
             </div>
-            <DialogFooter><Button onClick={add}>Add task</Button></DialogFooter>
+            <DialogFooter><Button onClick={add} disabled={adding}>{adding ? "Adding…" : "Add task"}</Button></DialogFooter>
           </DialogContent>
         </Dialog>
       </div>
