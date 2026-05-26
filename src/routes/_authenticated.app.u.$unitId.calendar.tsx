@@ -564,6 +564,7 @@ function EventDialog({
   };
 
   const save = async () => {
+    if (saving) return;
     const v = validate(); if (!v) return;
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) return;
@@ -572,15 +573,21 @@ function EventDialog({
       setScopeOpen(true);
       return;
     }
-    const seriesId = editing?.series_id ?? (recurrence.freq ? crypto.randomUUID() : null);
-    const payload = buildPayload(v.startsISO, v.endsISO, recurrence, seriesId);
-    const res = editing
-      ? await supabase.from("events").update(payload).eq("id", editing.id)
-      : await supabase.from("events").insert({ ...payload, created_by: u.user.id });
-    if (res.error) return toast.error(res.error.message);
-    onOpenChange(false);
-    onSaved();
+    setSaving(true);
+    try {
+      const seriesId = editing?.series_id ?? (recurrence.freq ? crypto.randomUUID() : null);
+      const payload = buildPayload(v.startsISO, v.endsISO, recurrence, seriesId);
+      const res = editing
+        ? await supabase.from("events").update(payload).eq("id", editing.id)
+        : await supabase.from("events").insert({ ...payload, created_by: u.user.id });
+      if (res.error) return toast.error(res.error.message);
+      onOpenChange(false);
+      onSaved();
+    } finally {
+      setSaving(false);
+    }
   };
+
 
   const saveWithScope = async (scope: RecurrenceScope) => {
     const v = validate(); if (!v || !editing) return;
