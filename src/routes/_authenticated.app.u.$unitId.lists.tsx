@@ -126,7 +126,7 @@ function ListsPage() {
               </div>
             </div>
             <DialogFooter>
-              <Button onClick={createList} disabled={!newTitle.trim()}>Create</Button>
+              <Button onClick={createList} disabled={!newTitle.trim() || creating}>{creating ? "Creating…" : "Create"}</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
