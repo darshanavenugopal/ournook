@@ -110,20 +110,28 @@ function UnitPicker() {
     setPostInviteOpen(true);
   };
 
+  const [sendingInvite, setSendingInvite] = useState(false);
   const sendPostCreateInvite = async () => {
+    if (sendingInvite) return;
     if (!createdUnit || !user) return;
     if (!inviteEmail.trim()) return;
-    const { error } = await supabase.from("unit_invites").insert({
-      unit_id: createdUnit.id,
-      email: inviteEmail.trim().toLowerCase(),
-      invited_by: user.id,
-    });
-    if (error) return toast.error(error.message);
-    toast.success(`Invited ${inviteEmail}.`);
-    setInviteEmail("");
-    setPostInviteOpen(false);
-    navigate({ to: "/app/u/$unitId", params: { unitId: createdUnit.id } });
+    setSendingInvite(true);
+    try {
+      const { error } = await supabase.from("unit_invites").insert({
+        unit_id: createdUnit.id,
+        email: inviteEmail.trim().toLowerCase(),
+        invited_by: user.id,
+      });
+      if (error) return toast.error(error.message);
+      toast.success(`Invited ${inviteEmail}.`);
+      setInviteEmail("");
+      setPostInviteOpen(false);
+      navigate({ to: "/app/u/$unitId", params: { unitId: createdUnit.id } });
+    } finally {
+      setSendingInvite(false);
+    }
   };
+
 
   const skipInvite = () => {
     if (!createdUnit) return;
