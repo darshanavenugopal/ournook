@@ -715,7 +715,7 @@ function EventDialog({
                   <Share2 className="h-4 w-4" /> Share
                 </Button>
               )}
-              <Button onClick={save}>{editing ? "Save" : "Create"}</Button>
+              <Button onClick={save} disabled={saving}>{saving ? "Saving…" : editing ? "Save" : "Create"}</Button>
             </div>
           </DialogFooter>
         </DialogContent>
