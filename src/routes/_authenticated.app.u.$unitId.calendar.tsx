@@ -674,7 +674,11 @@ function EventDialog({
     setScopeOpen(false);
     onOpenChange(false);
     onSaved();
+    } finally {
+      setSaving(false);
+    }
   };
+
 
   return (
     <>
