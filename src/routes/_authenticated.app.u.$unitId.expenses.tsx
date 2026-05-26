@@ -291,6 +291,7 @@ function AddExpenseDialog({
   const [recurrence, setRecurrence] = useState<Recurrence>(EMPTY_RECURRENCE);
   const [expenseDate, setExpenseDate] = useState<Date>(new Date());
   const [dateOpen, setDateOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   const initialize = () => {
     if (members.length === 0) return;
