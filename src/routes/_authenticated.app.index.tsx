@@ -355,9 +355,10 @@ function UnitPicker() {
             <Button variant="ghost" onClick={skipInvite}>
               Skip for now <ArrowRight className="h-4 w-4" />
             </Button>
-            <Button onClick={sendPostCreateInvite} disabled={!inviteEmail.trim()}>
-              <UserPlus className="h-4 w-4" /> Send invite
+            <Button onClick={sendPostCreateInvite} disabled={!inviteEmail.trim() || sendingInvite}>
+              <UserPlus className="h-4 w-4" /> {sendingInvite ? "Sending…" : "Send invite"}
             </Button>
+
           </DialogFooter>
         </DialogContent>
       </Dialog>
