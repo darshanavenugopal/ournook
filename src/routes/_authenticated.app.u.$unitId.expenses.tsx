@@ -456,7 +456,7 @@ function AddExpenseDialog({
           <RecurrenceFields value={recurrence} onChange={setRecurrence} />
         </div>
         <DialogFooter>
-          <Button onClick={submit}>Add expense</Button>
+          <Button onClick={submit} disabled={saving}>{saving ? "Saving…" : "Add expense"}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
