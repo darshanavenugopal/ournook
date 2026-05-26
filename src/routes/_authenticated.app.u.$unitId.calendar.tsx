@@ -504,6 +504,7 @@ function EventDialog({
   const [ends, setEnds] = useState("");
   const [recurrence, setRecurrence] = useState<Recurrence>(EMPTY_RECURRENCE);
   const [scopeOpen, setScopeOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (editing) {
@@ -563,6 +564,7 @@ function EventDialog({
   };
 
   const save = async () => {
+    if (saving) return;
     const v = validate(); if (!v) return;
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) return;
@@ -571,20 +573,29 @@ function EventDialog({
       setScopeOpen(true);
       return;
     }
-    const seriesId = editing?.series_id ?? (recurrence.freq ? crypto.randomUUID() : null);
-    const payload = buildPayload(v.startsISO, v.endsISO, recurrence, seriesId);
-    const res = editing
-      ? await supabase.from("events").update(payload).eq("id", editing.id)
-      : await supabase.from("events").insert({ ...payload, created_by: u.user.id });
-    if (res.error) return toast.error(res.error.message);
-    onOpenChange(false);
-    onSaved();
+    setSaving(true);
+    try {
+      const seriesId = editing?.series_id ?? (recurrence.freq ? crypto.randomUUID() : null);
+      const payload = buildPayload(v.startsISO, v.endsISO, recurrence, seriesId);
+      const res = editing
+        ? await supabase.from("events").update(payload).eq("id", editing.id)
+        : await supabase.from("events").insert({ ...payload, created_by: u.user.id });
+      if (res.error) return toast.error(res.error.message);
+      onOpenChange(false);
+      onSaved();
+    } finally {
+      setSaving(false);
+    }
   };
 
+
   const saveWithScope = async (scope: RecurrenceScope) => {
+    if (saving) return;
     const v = validate(); if (!v || !editing) return;
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) return;
+    setSaving(true);
+    try {
     const seriesId = editing.series_id!;
     const occIndex = editingOccurrence?.index ?? 0;
     const occStart = editingOccurrence?.start ?? new Date(editing.starts_at);
@@ -663,7 +674,11 @@ function EventDialog({
     setScopeOpen(false);
     onOpenChange(false);
     onSaved();
+    } finally {
+      setSaving(false);
+    }
   };
+
 
   return (
     <>
@@ -707,7 +722,7 @@ function EventDialog({
                   <Share2 className="h-4 w-4" /> Share
                 </Button>
               )}
-              <Button onClick={save}>{editing ? "Save" : "Create"}</Button>
+              <Button onClick={save} disabled={saving}>{saving ? "Saving…" : editing ? "Save" : "Create"}</Button>
             </div>
           </DialogFooter>
         </DialogContent>

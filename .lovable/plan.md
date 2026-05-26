@@ -1,45 +1,37 @@
-## Edit expense via tap-to-open modal
+## Prevent duplicate submits on save buttons
 
-Add inline editing to the expenses ledger. Tapping any expense row opens a pre-filled modal; saving issues a targeted UPDATE on that expense row and its splits, then refreshes the list.
+The user describes a classic double-click duplicate-insert. The simplest, most efficient fix that solves 99% of real-world cases is a **client-side in-flight guard**: a `saving` boolean that disables the submit button and short-circuits the handler while a request is in progress. No schema changes, no migration, no UUIDs to plumb through.
 
-### UX
+`EditExpenseDialog` already does this (`saving` state + `disabled={saving}`). `AddExpenseDialog` and the other create dialogs do not — that's where the bug lives.
 
-- Each expense row in `src/routes/_authenticated.app.u.$unitId.expenses.tsx` becomes clickable (cursor-pointer, keyboard accessible).
-- Clicking opens an "Edit expense" Dialog pre-filled with: description, amount, currency, expense_date, paid_by, and per-member split percentages.
-- Existing row controls (Settle, Delete) keep working and do NOT trigger edit — stop event propagation on those buttons.
-- Footer: "Cancel" + "Save changes". Validates splits sum to 100 (same as Add).
-- On save: toast success, close modal, invalidate `["expenses", unitId]`.
+### Approach
 
-### Recurring expenses
+Apply the same `saving` pattern uniformly to every create/save handler:
 
-- For non-recurring expenses: straightforward update of the single row.
-- For expenses tied to a `series_id` (have a template parent): on save, show the existing `RecurrenceScopeDialog` ("this / future / all") — mirrors the delete pattern already used. MVP scope: only "this occurrence" is implemented in this round; "future" and "all" are deferred (button disabled or hidden) to avoid expanding scope. → I'll confirm below.
+1. `const [saving, setSaving] = useState(false)`
+2. At the top of `submit`: `if (saving) return; setSaving(true);`
+3. Wrap the body in `try / finally { setSaving(false) }` so errors don't lock the button forever
+4. `<Button onClick={submit} disabled={saving}>{saving ? "Saving…" : "Add expense"}</Button>`
 
-### Data writes (localized UPDATE)
+### Files to update
 
-Per the user's note ("localized database UPDATE matching the row's Expense_ID"):
+- `src/routes/_authenticated.app.u.$unitId.expenses.tsx` — `AddExpenseDialog.submit`
+- `src/routes/_authenticated.app.u.$unitId.lists.tsx` — list/item create handlers
+- `src/routes/_authenticated.app.u.$unitId.reminders.tsx` — reminder create
+- `src/routes/_authenticated.app.u.$unitId.calendar.tsx` — event create
+- `src/routes/_authenticated.app.index.tsx` — create nook / join nook
+- `src/routes/_authenticated.app.u.$unitId.settings.tsx` — save settings
+- `src/components/invite-member-dialog.tsx` — send invite
 
-1. `UPDATE expenses SET description, amount, currency, paid_by, expense_date WHERE id = :expenseId` (RLS already covers unit membership).
-2. Splits: `DELETE FROM expense_splits WHERE expense_id = :expenseId` then `INSERT` the new rows. (Simpler and consistent with how Add works — splits are 2 rows.)
-3. Do NOT touch `series_id`, `is_template`, recurrence fields, `status`, `created_at`, or the template row.
+No DB changes. No new dependencies. Each file gets ~4 lines added.
 
-No schema/migration changes. No new RPC.
+### Why not a DB idempotency key?
 
-### Files
+True idempotency (client-generated UUID + unique constraint) is more robust but requires: a migration on every insert-target table, a new column, a unique index, a `gateway_event_id` plumbed through every dialog, and error-code handling for `23505`. For a 2-person couple app where the only failure mode is an impatient double-tap on the same device, the in-flight guard is equivalent in outcome and dramatically simpler.
 
-- `src/routes/_authenticated.app.u.$unitId.expenses.tsx` — make rows clickable, add `EditExpenseDialog` controlled by selected expense state.
-- New `src/components/edit-expense-dialog.tsx` — extracted edit modal (keeps the route file manageable). Reuses `RecurrenceFields` is NOT needed (recurrence not editable in MVP). Uses `Calendar` + `Popover` for date, same currency selects as Add.
+If you'd prefer the full idempotency-key approach anyway (e.g. to also defend against retries across network blips), say so and I'll plan that instead — it's a bigger change touching `expenses`, `expense_splits`, `events`, `reminders`, `lists`, `list_items`.
 
-### Out of scope (call out)
+### Out of scope
 
-- Editing recurrence rules of a series.
-- Bulk edit across a series (deferred — only single-occurrence edit in MVP).
-- Editing settled expenses is allowed (no special guard) — let me know if you want settled rows to be read-only.
-
-### Question for you
-
-For an expense that's part of a recurring series, should "Save changes" edit:
-- (a) only this occurrence (simplest, my default), or
-- (b) prompt this/future/all like delete does?
-
-I'll proceed with (a) unless you say otherwise.
+- Network-level retry idempotency (mobile reconnect storms) — not observed
+- Optimistic UI updates — separate concern

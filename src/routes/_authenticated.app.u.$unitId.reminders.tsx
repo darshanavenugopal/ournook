@@ -56,6 +56,7 @@ function TasksPage() {
   const [dueTime, setDueTime] = useState("");
   const [showCompleted, setShowCompleted] = useState(false);
   const [recurrence, setRecurrence] = useState<Recurrence>(EMPTY_RECURRENCE);
+  const [adding, setAdding] = useState(false);
 
   const { data: tasks = [] } = useQuery({
     queryKey: ["reminders", unitId],
@@ -73,6 +74,7 @@ function TasksPage() {
   const done = tasks.filter((t) => !!t.completed_at);
 
   const add = async () => {
+    if (adding) return;
     if (!title.trim()) return;
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) return;
@@ -80,22 +82,28 @@ function TasksPage() {
     if (recurrence.freq && !due_at) {
       return toast.error("Recurring tasks need a due date.");
     }
-    const seriesId = recurrence.freq ? crypto.randomUUID() : null;
-    const { error } = await supabase.from("reminders").insert({
-      unit_id: unitId, title: title.trim(),
-      notes: notes.trim() || null,
-      due_at, created_by: u.user.id,
-      recurrence_freq: recurrence.freq,
-      recurrence_interval: recurrence.interval,
-      recurrence_count: recurrence.count,
-      recurrence_until: recurrence.until,
-      series_id: seriesId,
-    });
-    if (error) return toast.error(error.message);
-    setTitle(""); setNotes(""); setDueDate(""); setDueTime("");
-    setRecurrence(EMPTY_RECURRENCE); setOpen(false);
-    qc.invalidateQueries({ queryKey: ["reminders", unitId] });
+    setAdding(true);
+    try {
+      const seriesId = recurrence.freq ? crypto.randomUUID() : null;
+      const { error } = await supabase.from("reminders").insert({
+        unit_id: unitId, title: title.trim(),
+        notes: notes.trim() || null,
+        due_at, created_by: u.user.id,
+        recurrence_freq: recurrence.freq,
+        recurrence_interval: recurrence.interval,
+        recurrence_count: recurrence.count,
+        recurrence_until: recurrence.until,
+        series_id: seriesId,
+      });
+      if (error) return toast.error(error.message);
+      setTitle(""); setNotes(""); setDueDate(""); setDueTime("");
+      setRecurrence(EMPTY_RECURRENCE); setOpen(false);
+      qc.invalidateQueries({ queryKey: ["reminders", unitId] });
+    } finally {
+      setAdding(false);
+    }
   };
+
 
   const toggleComplete = async (t: Task) => {
     const completed = !t.completed_at;
@@ -177,7 +185,7 @@ function TasksPage() {
               </p>
               <RecurrenceFields value={recurrence} onChange={setRecurrence} />
             </div>
-            <DialogFooter><Button onClick={add}>Add task</Button></DialogFooter>
+            <DialogFooter><Button onClick={add} disabled={adding}>{adding ? "Adding…" : "Add task"}</Button></DialogFooter>
           </DialogContent>
         </Dialog>
       </div>
