@@ -372,7 +372,7 @@ function CompletedSection({
   return (
     <Collapsible defaultOpen={false} className="rounded-lg border border-border bg-card">
       <CollapsibleTrigger className="flex w-full items-center gap-2 p-4 font-medium text-left">
-        {({ open }: { open?: boolean } = {}) => null}
+        
         <ChevronRight className="h-4 w-4 transition-transform data-[state=open]:rotate-90" />
         <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
         <span>Completed</span>
