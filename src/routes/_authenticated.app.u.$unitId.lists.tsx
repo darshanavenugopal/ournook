@@ -12,7 +12,10 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter,
 } from "@/components/ui/dialog";
 import {
-  Plus, Trash2, ChevronRight, ChevronDown, Pencil, ListChecks, Eye, ShoppingCart, List as ListIcon, CheckSquare,
+  Collapsible, CollapsibleContent, CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import {
+  Plus, Trash2, ChevronRight, ChevronDown, Pencil, ListChecks, Eye, ShoppingCart, List as ListIcon, CheckSquare, CheckCircle2,
 } from "lucide-react";
 import { toast } from "sonner";
 
