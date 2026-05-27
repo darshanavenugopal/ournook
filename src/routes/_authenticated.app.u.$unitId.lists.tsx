@@ -380,41 +380,66 @@ function CompletedSection({
       </CollapsibleTrigger>
       <CollapsibleContent>
         <div className="border-t border-border p-4 space-y-4">
-          {grouped.map(({ list, entries }) => {
-            const Icon = kindIcon(list.kind);
-            return (
-              <div key={list.id} className="space-y-2">
-                <div className="flex items-center gap-2 text-sm font-medium">
-                  <Icon className="h-4 w-4 text-muted-foreground" />
-                  <span>{list.title}</span>
-                  <span className="text-xs text-muted-foreground capitalize">· {list.kind}</span>
-                  <span className="text-xs text-muted-foreground">({entries.length})</span>
-                </div>
-                <div className="space-y-2 pl-6">
-                  {entries.map((item) => (
-                    <div key={item.id} className="flex items-center gap-3 group">
-                      <Checkbox checked onCheckedChange={() => uncheck(item)} />
-                      <span className="flex-1 text-sm line-through text-muted-foreground">
-                        {item.content}
-                      </span>
-                      {item.task_id && (
-                        <span className="text-[10px] uppercase tracking-wide text-muted-foreground">Task</span>
-                      )}
-                      <Button
-                        variant="ghost" size="icon"
-                        className="opacity-0 group-hover:opacity-100"
-                        onClick={() => remove(item)}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            );
-          })}
+          {grouped.map(({ list, entries }) => (
+            <CompletedListGroup
+              key={list.id}
+              list={list}
+              entries={entries}
+              onUncheck={uncheck}
+              onRemove={remove}
+            />
+          ))}
         </div>
       </CollapsibleContent>
     </Collapsible>
   );
 }
+
+function CompletedListGroup({
+  list, entries, onUncheck, onRemove,
+}: {
+  list: List;
+  entries: Item[];
+  onUncheck: (item: Item) => void;
+  onRemove: (item: Item) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const Icon = kindIcon(list.kind);
+  return (
+    <div className="space-y-2">
+      <button
+        onClick={() => setOpen((o) => !o)}
+        className="flex items-center gap-2 text-sm font-medium w-full text-left"
+      >
+        {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+        <Icon className="h-4 w-4 text-muted-foreground" />
+        <span>{list.title}</span>
+        <span className="text-xs text-muted-foreground capitalize">· {list.kind}</span>
+        <span className="text-xs text-muted-foreground">({entries.length})</span>
+      </button>
+      {open && (
+        <div className="space-y-2 pl-6">
+          {entries.map((item) => (
+            <div key={item.id} className="flex items-center gap-3 group">
+              <Checkbox checked onCheckedChange={() => onUncheck(item)} />
+              <span className="flex-1 text-sm line-through text-muted-foreground">
+                {item.content}
+              </span>
+              {item.task_id && (
+                <span className="text-[10px] uppercase tracking-wide text-muted-foreground">Task</span>
+              )}
+              <Button
+                variant="ghost" size="icon"
+                className="opacity-0 group-hover:opacity-100"
+                onClick={() => onRemove(item)}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
