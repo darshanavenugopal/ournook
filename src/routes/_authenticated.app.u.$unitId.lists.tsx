@@ -57,11 +57,29 @@ function ListsPage() {
     },
   });
 
+  const { data: completedItems = [] } = useQuery({
+    queryKey: ["completed-list-items", unitId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("list_items")
+        .select("id, list_id, content, checked, created_at, task_id, unit_id")
+        .eq("unit_id", unitId)
+        .eq("checked", true)
+        .is("deleted_at", null)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data as Item[];
+    },
+  });
+
   useEffect(() => {
     const ch = supabase
       .channel(`unit-lists:${unitId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "list_items", filter: `unit_id=eq.${unitId}` },
-        () => qc.invalidateQueries({ queryKey: ["list-items"] }))
+        () => {
+          qc.invalidateQueries({ queryKey: ["list-items"] });
+          qc.invalidateQueries({ queryKey: ["completed-list-items", unitId] });
+        })
       .on("postgres_changes", { event: "*", schema: "public", table: "lists", filter: `unit_id=eq.${unitId}` },
         () => qc.invalidateQueries({ queryKey: ["lists", unitId] }))
       .subscribe();
