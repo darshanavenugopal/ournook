@@ -160,6 +160,10 @@ function ListsPage() {
           {lists.map((list) => <ListCard key={list.id} list={list} unitId={unitId} />)}
         </div>
       )}
+
+      {completedItems.length > 0 && (
+        <CompletedSection lists={lists} items={completedItems} unitId={unitId} />
+      )}
     </div>
   );
 }
