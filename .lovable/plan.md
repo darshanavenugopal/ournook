@@ -1,34 +1,17 @@
-# Add a "Completed" section to the Lists page
-
 ## Goal
-On the Lists page, hide checked-off items from their original list cards and surface them inside a single, auto-collapsed **Completed** section at the bottom of the page. Inside that section, group items by list name (list name as a sub-header, completed items underneath) — mirroring the layout of the open lists above.
+Inside the **Completed** section, make each list group individually collapsible — mirroring the open `ListCard` behavior above (chevron + list icon + title + count, click header to expand/collapse).
 
 ## Scope
-- File touched: `src/routes/_authenticated.app.u.$unitId.lists.tsx` only.
-- No DB changes, no new RPCs, no schema changes, no new dependencies.
-- Reminders page is **not** in scope (only Lists, per the request).
+- File: `src/routes/_authenticated.app.u.$unitId.lists.tsx` only.
+- No DB changes, no new queries, no new dependencies.
 
-## UX
-- Each list card continues to show only **open** (`checked = false`) items. The "(N open)" count stays accurate.
-- Below all the lists, a single full-width `Collapsible` titled **Completed (N)** — closed by default — lists every checked item across the unit, grouped by their parent list.
-  - Group header: list icon + list title (same styling as the card headers, slightly smaller).
-  - Under each group: the checked items rendered just like the open rows (checkbox shown checked, strikethrough text), with the same un-check / delete affordances so users can restore or remove them.
-  - If a list has zero completed items, it is not rendered inside Completed.
-- Empty state: when nothing is checked anywhere, the whole Completed section is hidden (no empty disclosure).
-
-## Efficiency (minimum-credit approach)
-- **One** new TanStack Query at the page level: `["completed-list-items", unitId]` →
-  `select id, list_id, content, checked, created_at, task_id from list_items where unit_id = unitId and checked = true and deleted_at is null`. Grouped client-side by `list_id` against the already-loaded `lists` array.
-- Each `ListCard`'s existing items query is filtered client-side to `!checked` — no extra round-trip, just a `.filter` on data already fetched.
-- The existing realtime channel on `list_items` already invalidates `["list-items"]`; extend that handler to also invalidate `["completed-list-items", unitId]` so toggling an item moves it between sections live.
-- Reuse existing components (`Collapsible`, `Checkbox`, `Button`, `kindIcon`) — no new UI primitives.
-
-## Technical notes
-- Use `Collapsible` from `@/components/ui/collapsible` (already in the project) with `defaultOpen={false}`.
-- Reuse the existing `toggle()` and `remove()` handlers by extracting them into small helpers shared between `ListCard` and the new `CompletedSection`, or by duplicating the two ~3-line Supabase calls inline (simpler, fewer refactors — preferred).
-- Keep the existing un-check behavior so a user can move an item back to its open list from inside Completed.
+## Changes
+1. Extract the per-list group inside `CompletedSection` into a small `CompletedListGroup` subcomponent that holds its own `open` state (default **collapsed**, matching the parent Completed section's "everything tucked away" feel).
+2. Replace the current static group header with a button row styled like `ListCard`'s header: `ChevronDown`/`ChevronRight` + list `Icon` + title + `· kind` + `(N)` count.
+3. Render the checked items list only when `open` is true; keep existing uncheck / delete handlers unchanged.
+4. Keep the outer Completed `Collapsible` exactly as-is (still defaults closed; opening it reveals the per-list collapsibles, all collapsed).
 
 ## Out of scope
-- No "Clear all completed" bulk action.
-- No persisted user preference for the collapsed state.
-- No changes to Reminders, Calendar, or Expenses.
+- No persisted open/closed state.
+- No bulk "expand all" control.
+- No changes to the open `ListCard` above or any other page.
