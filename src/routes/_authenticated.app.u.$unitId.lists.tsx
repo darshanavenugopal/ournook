@@ -334,3 +334,87 @@ function ListCard({ list, unitId }: { list: List; unitId: string }) {
     </div>
   );
 }
+
+function CompletedSection({
+  lists, items, unitId,
+}: { lists: List[]; items: Item[]; unitId: string }) {
+  const qc = useQueryClient();
+
+  const uncheck = async (item: Item) => {
+    const { error } = await supabase.from("list_items").update({ checked: false }).eq("id", item.id);
+    if (error) return toast.error(error.message);
+    qc.invalidateQueries({ queryKey: ["list-items", item.list_id] });
+    qc.invalidateQueries({ queryKey: ["completed-list-items", unitId] });
+  };
+
+  const remove = async (item: Item) => {
+    const { error } = await supabase.rpc("soft_delete_list_item", { _id: item.id });
+    if (error) return toast.error(error.message);
+    qc.invalidateQueries({ queryKey: ["list-items", item.list_id] });
+    qc.invalidateQueries({ queryKey: ["completed-list-items", unitId] });
+    toast(`Deleted "${item.content}"`, {
+      action: {
+        label: "Undo",
+        onClick: async () => {
+          const { error: rErr } = await supabase.rpc("restore_list_item", { _id: item.id });
+          if (rErr) return toast.error(rErr.message);
+          qc.invalidateQueries({ queryKey: ["list-items", item.list_id] });
+          qc.invalidateQueries({ queryKey: ["completed-list-items", unitId] });
+        },
+      },
+    });
+  };
+
+  const grouped = lists
+    .map((l) => ({ list: l, entries: items.filter((i) => i.list_id === l.id) }))
+    .filter((g) => g.entries.length > 0);
+
+  return (
+    <Collapsible defaultOpen={false} className="rounded-lg border border-border bg-card">
+      <CollapsibleTrigger className="flex w-full items-center gap-2 p-4 font-medium text-left">
+        {({ open }: { open?: boolean } = {}) => null}
+        <ChevronRight className="h-4 w-4 transition-transform data-[state=open]:rotate-90" />
+        <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
+        <span>Completed</span>
+        <span className="text-xs text-muted-foreground">({items.length})</span>
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <div className="border-t border-border p-4 space-y-4">
+          {grouped.map(({ list, entries }) => {
+            const Icon = kindIcon(list.kind);
+            return (
+              <div key={list.id} className="space-y-2">
+                <div className="flex items-center gap-2 text-sm font-medium">
+                  <Icon className="h-4 w-4 text-muted-foreground" />
+                  <span>{list.title}</span>
+                  <span className="text-xs text-muted-foreground capitalize">· {list.kind}</span>
+                  <span className="text-xs text-muted-foreground">({entries.length})</span>
+                </div>
+                <div className="space-y-2 pl-6">
+                  {entries.map((item) => (
+                    <div key={item.id} className="flex items-center gap-3 group">
+                      <Checkbox checked onCheckedChange={() => uncheck(item)} />
+                      <span className="flex-1 text-sm line-through text-muted-foreground">
+                        {item.content}
+                      </span>
+                      {item.task_id && (
+                        <span className="text-[10px] uppercase tracking-wide text-muted-foreground">Task</span>
+                      )}
+                      <Button
+                        variant="ghost" size="icon"
+                        className="opacity-0 group-hover:opacity-100"
+                        onClick={() => remove(item)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </CollapsibleContent>
+    </Collapsible>
+  );
+}
