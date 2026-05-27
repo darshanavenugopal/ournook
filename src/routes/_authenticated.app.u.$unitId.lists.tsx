@@ -295,7 +295,7 @@ function ListCard({ list, unitId }: { list: List; unitId: string }) {
       </div>
       {open && (
         <div className="border-t border-border p-4 space-y-2">
-          {items.map((item) => (
+          {items.filter((i) => !i.checked).map((item) => (
             <div key={item.id} className="flex items-center gap-3 group">
               <Checkbox checked={item.checked} onCheckedChange={() => toggle(item)} />
               <span className={`flex-1 text-sm ${item.checked ? "line-through text-muted-foreground" : ""}`}>
