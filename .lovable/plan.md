@@ -1,37 +1,34 @@
-## Prevent duplicate submits on save buttons
+# Add a "Completed" section to the Lists page
 
-The user describes a classic double-click duplicate-insert. The simplest, most efficient fix that solves 99% of real-world cases is a **client-side in-flight guard**: a `saving` boolean that disables the submit button and short-circuits the handler while a request is in progress. No schema changes, no migration, no UUIDs to plumb through.
+## Goal
+On the Lists page, hide checked-off items from their original list cards and surface them inside a single, auto-collapsed **Completed** section at the bottom of the page. Inside that section, group items by list name (list name as a sub-header, completed items underneath) — mirroring the layout of the open lists above.
 
-`EditExpenseDialog` already does this (`saving` state + `disabled={saving}`). `AddExpenseDialog` and the other create dialogs do not — that's where the bug lives.
+## Scope
+- File touched: `src/routes/_authenticated.app.u.$unitId.lists.tsx` only.
+- No DB changes, no new RPCs, no schema changes, no new dependencies.
+- Reminders page is **not** in scope (only Lists, per the request).
 
-### Approach
+## UX
+- Each list card continues to show only **open** (`checked = false`) items. The "(N open)" count stays accurate.
+- Below all the lists, a single full-width `Collapsible` titled **Completed (N)** — closed by default — lists every checked item across the unit, grouped by their parent list.
+  - Group header: list icon + list title (same styling as the card headers, slightly smaller).
+  - Under each group: the checked items rendered just like the open rows (checkbox shown checked, strikethrough text), with the same un-check / delete affordances so users can restore or remove them.
+  - If a list has zero completed items, it is not rendered inside Completed.
+- Empty state: when nothing is checked anywhere, the whole Completed section is hidden (no empty disclosure).
 
-Apply the same `saving` pattern uniformly to every create/save handler:
+## Efficiency (minimum-credit approach)
+- **One** new TanStack Query at the page level: `["completed-list-items", unitId]` →
+  `select id, list_id, content, checked, created_at, task_id from list_items where unit_id = unitId and checked = true and deleted_at is null`. Grouped client-side by `list_id` against the already-loaded `lists` array.
+- Each `ListCard`'s existing items query is filtered client-side to `!checked` — no extra round-trip, just a `.filter` on data already fetched.
+- The existing realtime channel on `list_items` already invalidates `["list-items"]`; extend that handler to also invalidate `["completed-list-items", unitId]` so toggling an item moves it between sections live.
+- Reuse existing components (`Collapsible`, `Checkbox`, `Button`, `kindIcon`) — no new UI primitives.
 
-1. `const [saving, setSaving] = useState(false)`
-2. At the top of `submit`: `if (saving) return; setSaving(true);`
-3. Wrap the body in `try / finally { setSaving(false) }` so errors don't lock the button forever
-4. `<Button onClick={submit} disabled={saving}>{saving ? "Saving…" : "Add expense"}</Button>`
+## Technical notes
+- Use `Collapsible` from `@/components/ui/collapsible` (already in the project) with `defaultOpen={false}`.
+- Reuse the existing `toggle()` and `remove()` handlers by extracting them into small helpers shared between `ListCard` and the new `CompletedSection`, or by duplicating the two ~3-line Supabase calls inline (simpler, fewer refactors — preferred).
+- Keep the existing un-check behavior so a user can move an item back to its open list from inside Completed.
 
-### Files to update
-
-- `src/routes/_authenticated.app.u.$unitId.expenses.tsx` — `AddExpenseDialog.submit`
-- `src/routes/_authenticated.app.u.$unitId.lists.tsx` — list/item create handlers
-- `src/routes/_authenticated.app.u.$unitId.reminders.tsx` — reminder create
-- `src/routes/_authenticated.app.u.$unitId.calendar.tsx` — event create
-- `src/routes/_authenticated.app.index.tsx` — create nook / join nook
-- `src/routes/_authenticated.app.u.$unitId.settings.tsx` — save settings
-- `src/components/invite-member-dialog.tsx` — send invite
-
-No DB changes. No new dependencies. Each file gets ~4 lines added.
-
-### Why not a DB idempotency key?
-
-True idempotency (client-generated UUID + unique constraint) is more robust but requires: a migration on every insert-target table, a new column, a unique index, a `gateway_event_id` plumbed through every dialog, and error-code handling for `23505`. For a 2-person couple app where the only failure mode is an impatient double-tap on the same device, the in-flight guard is equivalent in outcome and dramatically simpler.
-
-If you'd prefer the full idempotency-key approach anyway (e.g. to also defend against retries across network blips), say so and I'll plan that instead — it's a bigger change touching `expenses`, `expense_splits`, `events`, `reminders`, `lists`, `list_items`.
-
-### Out of scope
-
-- Network-level retry idempotency (mobile reconnect storms) — not observed
-- Optimistic UI updates — separate concern
+## Out of scope
+- No "Clear all completed" bulk action.
+- No persisted user preference for the collapsed state.
+- No changes to Reminders, Calendar, or Expenses.
