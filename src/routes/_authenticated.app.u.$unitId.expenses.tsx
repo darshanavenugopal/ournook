@@ -216,6 +216,7 @@ function ExpensesPage() {
           unitId={unitId}
           members={members}
           defaultCurrency={unit?.default_currency ?? "INR"}
+          categoryOptions={categoryOptions}
         />
       </div>
 
