@@ -343,10 +343,13 @@ function AddExpenseDialog({
       const splitRows = Object.entries(splits).filter(([, v]) => Number(v) > 0);
       const expenseDateIso = expenseDate.toISOString();
 
+      const categoryValue = category === UNASSIGNED ? null : category;
+
       if (isRecurring) {
         const { data: tpl, error: tErr } = await supabase.from("expenses").insert({
           unit_id: unitId, description: description.trim(), amount: Number(amount),
           paid_by: paidBy, created_by: u.user.id, currency,
+          category: categoryValue,
           is_template: true, series_id: seriesId,
           recurrence_freq: recurrence.freq, recurrence_interval: recurrence.interval,
           recurrence_count: recurrence.count, recurrence_until: recurrence.until,
