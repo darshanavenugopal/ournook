@@ -298,13 +298,14 @@ function ExpensesPage() {
 
 
 function AddExpenseDialog({
-  unitId, members, defaultCurrency,
-}: { unitId: string; members: Member[]; defaultCurrency: string }) {
+  unitId, members, defaultCurrency, categoryOptions,
+}: { unitId: string; members: Member[]; defaultCurrency: string; categoryOptions: string[] }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState(defaultCurrency);
+  const [category, setCategory] = useState<string>(UNASSIGNED);
   const [paidBy, setPaidBy] = useState<string>("");
   const [splits, setSplits] = useState<Record<string, string>>({});
   const [recurrence, setRecurrence] = useState<Recurrence>(EMPTY_RECURRENCE);
@@ -320,6 +321,7 @@ function AddExpenseDialog({
     setSplits(obj);
     setPaidBy(members[0].user_id);
     setCurrency(defaultCurrency);
+    setCategory(UNASSIGNED);
     setRecurrence(EMPTY_RECURRENCE);
     setExpenseDate(new Date());
   };
