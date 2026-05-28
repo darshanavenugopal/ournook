@@ -23,8 +23,11 @@ type Member = { user_id: string; profile: Profile | null };
 type Split = { user_id: string; percentage: number };
 export type EditableExpense = {
   id: string; description: string; amount: number; paid_by: string;
-  currency: string; expense_date: string; expense_splits: Split[];
+  currency: string; expense_date: string; category: string | null;
+  expense_splits: Split[];
 };
+
+const UNASSIGNED = "__unassigned__";
 
 export function EditExpenseDialog({
   unitId, expense, members, onOpenChange,
