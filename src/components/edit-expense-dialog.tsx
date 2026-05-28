@@ -54,6 +54,7 @@ export function EditExpenseDialog({
     setDescription(expense.description);
     setAmount(String(expense.amount));
     setCurrency(expense.currency || "INR");
+    setCategory(expense.category ?? UNASSIGNED);
     setPaidBy(expense.paid_by);
     setExpenseDate(new Date(expense.expense_date));
     const obj: Record<string, string> = {};
