@@ -36,11 +36,21 @@ type Split = { user_id: string; percentage: number };
 type Expense = {
   id: string; description: string; amount: number; paid_by: string;
   status: string; created_at: string; expense_date: string; currency: string;
+  category: string | null;
   expense_splits: Split[];
   series_id: string | null; is_template: boolean;
   recurrence_freq: string | null; recurrence_interval: number;
   recurrence_count: number | null; recurrence_until: string | null;
 };
+
+const DEFAULT_CATEGORIES = ["Travel", "Grocery", "Dining", "Utilities", "Entertainment", "Other"] as const;
+const UNASSIGNED = "__unassigned__";
+
+function buildCategoryOptions(expenses: { category: string | null }[]): string[] {
+  const set = new Set<string>(DEFAULT_CATEGORIES);
+  for (const e of expenses) if (e.category) set.add(e.category);
+  return Array.from(set).sort((a, b) => a.localeCompare(b));
+}
 
 
 function ExpensesPage() {
