@@ -244,9 +244,14 @@ function ExpensesPage() {
               >
                 <div className="flex items-start justify-between">
                   <div>
-                    <div className="font-medium flex items-center gap-2">
+                    <div className="font-medium flex items-center gap-2 flex-wrap">
                       {e.description}
                       {rec && <Repeat className="h-3.5 w-3.5 text-primary" aria-label={rec} />}
+                      {e.category && (
+                        <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground">
+                          {e.category}
+                        </span>
+                      )}
                     </div>
                     <div className="text-sm text-muted-foreground">
                       Paid by {nameOf(e.paid_by)} · {new Date(e.expense_date).toLocaleDateString()}
