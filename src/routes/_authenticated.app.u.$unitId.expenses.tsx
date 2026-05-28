@@ -368,6 +368,7 @@ function AddExpenseDialog({
       const { data: exp, error } = await supabase.from("expenses").insert({
         unit_id: unitId, description: description.trim(), amount: Number(amount),
         paid_by: paidBy, created_by: u.user.id, currency,
+        category: categoryValue,
         series_id: seriesId,
         expense_date: expenseDateIso,
       }).select().single();
@@ -379,7 +380,7 @@ function AddExpenseDialog({
       const { error: sErr } = await supabase.from("expense_splits").insert(rows);
       if (sErr) return toast.error(sErr.message);
       setOpen(false);
-      setDescription(""); setAmount(""); setSplits({}); setRecurrence(EMPTY_RECURRENCE);
+      setDescription(""); setAmount(""); setSplits({}); setRecurrence(EMPTY_RECURRENCE); setCategory(UNASSIGNED);
       qc.invalidateQueries({ queryKey: ["expenses", unitId] });
     } finally {
       setSaving(false);
