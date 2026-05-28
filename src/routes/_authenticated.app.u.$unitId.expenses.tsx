@@ -135,6 +135,8 @@ function ExpensesPage() {
   const [scopeTarget, setScopeTarget] = useState<Expense | null>(null);
   const [editTarget, setEditTarget] = useState<Expense | null>(null);
 
+  const categoryOptions = useMemo(() => buildCategoryOptions(expenses), [expenses]);
+
   const remove = async (e: Expense) => {
     if (e.series_id) { setScopeTarget(e); return; }
     const { error } = await supabase.rpc("soft_delete_expense", { _id: e.id });
