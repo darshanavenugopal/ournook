@@ -85,6 +85,7 @@ export function EditExpenseDialog({
       description: description.trim(),
       amount: Number(amount),
       currency,
+      category: category === UNASSIGNED ? null : category,
       paid_by: paidBy,
       expense_date: expenseDate.toISOString(),
     }).eq("id", expense.id);
