@@ -36,11 +36,21 @@ type Split = { user_id: string; percentage: number };
 type Expense = {
   id: string; description: string; amount: number; paid_by: string;
   status: string; created_at: string; expense_date: string; currency: string;
+  category: string | null;
   expense_splits: Split[];
   series_id: string | null; is_template: boolean;
   recurrence_freq: string | null; recurrence_interval: number;
   recurrence_count: number | null; recurrence_until: string | null;
 };
+
+const DEFAULT_CATEGORIES = ["Travel", "Grocery", "Dining", "Utilities", "Entertainment", "Other"] as const;
+const UNASSIGNED = "__unassigned__";
+
+function buildCategoryOptions(expenses: { category: string | null }[]): string[] {
+  const set = new Set<string>(DEFAULT_CATEGORIES);
+  for (const e of expenses) if (e.category) set.add(e.category);
+  return Array.from(set).sort((a, b) => a.localeCompare(b));
+}
 
 
 function ExpensesPage() {
@@ -83,7 +93,7 @@ function ExpensesPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("expenses")
-        .select("id, description, amount, paid_by, status, created_at, expense_date, currency, series_id, is_template, recurrence_freq, recurrence_interval, recurrence_count, recurrence_until, expense_splits(user_id, percentage)")
+        .select("id, description, amount, paid_by, status, created_at, expense_date, currency, category, series_id, is_template, recurrence_freq, recurrence_interval, recurrence_count, recurrence_until, expense_splits(user_id, percentage)")
         .eq("unit_id", unitId)
         .is("deleted_at", null)
         .order("created_at", { ascending: false });
@@ -124,6 +134,8 @@ function ExpensesPage() {
 
   const [scopeTarget, setScopeTarget] = useState<Expense | null>(null);
   const [editTarget, setEditTarget] = useState<Expense | null>(null);
+
+  const categoryOptions = useMemo(() => buildCategoryOptions(expenses), [expenses]);
 
   const remove = async (e: Expense) => {
     if (e.series_id) { setScopeTarget(e); return; }
@@ -204,6 +216,7 @@ function ExpensesPage() {
           unitId={unitId}
           members={members}
           defaultCurrency={unit?.default_currency ?? "INR"}
+          categoryOptions={categoryOptions}
         />
       </div>
 
@@ -231,9 +244,14 @@ function ExpensesPage() {
               >
                 <div className="flex items-start justify-between">
                   <div>
-                    <div className="font-medium flex items-center gap-2">
+                    <div className="font-medium flex items-center gap-2 flex-wrap">
                       {e.description}
                       {rec && <Repeat className="h-3.5 w-3.5 text-primary" aria-label={rec} />}
+                      {e.category && (
+                        <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground">
+                          {e.category}
+                        </span>
+                      )}
                     </div>
                     <div className="text-sm text-muted-foreground">
                       Paid by {nameOf(e.paid_by)} · {new Date(e.expense_date).toLocaleDateString()}
@@ -271,6 +289,7 @@ function ExpensesPage() {
         unitId={unitId}
         expense={editTarget}
         members={members}
+        categoryOptions={categoryOptions}
         onOpenChange={(o) => { if (!o) setEditTarget(null); }}
       />
     </div>
@@ -279,13 +298,14 @@ function ExpensesPage() {
 
 
 function AddExpenseDialog({
-  unitId, members, defaultCurrency,
-}: { unitId: string; members: Member[]; defaultCurrency: string }) {
+  unitId, members, defaultCurrency, categoryOptions,
+}: { unitId: string; members: Member[]; defaultCurrency: string; categoryOptions: string[] }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState(defaultCurrency);
+  const [category, setCategory] = useState<string>(UNASSIGNED);
   const [paidBy, setPaidBy] = useState<string>("");
   const [splits, setSplits] = useState<Record<string, string>>({});
   const [recurrence, setRecurrence] = useState<Recurrence>(EMPTY_RECURRENCE);
@@ -301,6 +321,7 @@ function AddExpenseDialog({
     setSplits(obj);
     setPaidBy(members[0].user_id);
     setCurrency(defaultCurrency);
+    setCategory(UNASSIGNED);
     setRecurrence(EMPTY_RECURRENCE);
     setExpenseDate(new Date());
   };
@@ -322,10 +343,13 @@ function AddExpenseDialog({
       const splitRows = Object.entries(splits).filter(([, v]) => Number(v) > 0);
       const expenseDateIso = expenseDate.toISOString();
 
+      const categoryValue = category === UNASSIGNED ? null : category;
+
       if (isRecurring) {
         const { data: tpl, error: tErr } = await supabase.from("expenses").insert({
           unit_id: unitId, description: description.trim(), amount: Number(amount),
           paid_by: paidBy, created_by: u.user.id, currency,
+          category: categoryValue,
           is_template: true, series_id: seriesId,
           recurrence_freq: recurrence.freq, recurrence_interval: recurrence.interval,
           recurrence_count: recurrence.count, recurrence_until: recurrence.until,
@@ -344,6 +368,7 @@ function AddExpenseDialog({
       const { data: exp, error } = await supabase.from("expenses").insert({
         unit_id: unitId, description: description.trim(), amount: Number(amount),
         paid_by: paidBy, created_by: u.user.id, currency,
+        category: categoryValue,
         series_id: seriesId,
         expense_date: expenseDateIso,
       }).select().single();
@@ -355,7 +380,7 @@ function AddExpenseDialog({
       const { error: sErr } = await supabase.from("expense_splits").insert(rows);
       if (sErr) return toast.error(sErr.message);
       setOpen(false);
-      setDescription(""); setAmount(""); setSplits({}); setRecurrence(EMPTY_RECURRENCE);
+      setDescription(""); setAmount(""); setSplits({}); setRecurrence(EMPTY_RECURRENCE); setCategory(UNASSIGNED);
       qc.invalidateQueries({ queryKey: ["expenses", unitId] });
     } finally {
       setSaving(false);
@@ -420,6 +445,22 @@ function AddExpenseDialog({
               </PopoverContent>
             </Popover>
           </div>
+
+          <div className="space-y-1.5">
+            <Label>Category</Label>
+            <Select value={category} onValueChange={setCategory}>
+              <SelectTrigger><SelectValue placeholder="Unassigned" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value={UNASSIGNED}>Unassigned</SelectItem>
+                <SelectSeparator />
+                {categoryOptions.map((c) => (
+                  <SelectItem key={c} value={c}>{c}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+
 
           <div className="space-y-1.5">
             <Label>Paid by</Label>

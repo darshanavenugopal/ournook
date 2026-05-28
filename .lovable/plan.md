@@ -1,17 +1,39 @@
+
 ## Goal
-Inside the **Completed** section, make each list group individually collapsible — mirroring the open `ListCard` behavior above (chevron + list icon + title + count, click header to expand/collapse).
+Let users optionally tag expenses with a category (Travel, Grocery, Dining, …). Default = none (shown as "Unassigned"). Categories appear in a dropdown on the add/edit forms and are listed on each expense row.
 
-## Scope
-- File: `src/routes/_authenticated.app.u.$unitId.lists.tsx` only.
-- No DB changes, no new queries, no new dependencies.
+## Approach (simplest, lowest credit)
+Single nullable `category` TEXT column on `expenses` — no separate table, no join, no new RLS. A fixed seed list of categories + any custom values already present in the unit's expenses populate the dropdown, so users can also type a new one without a DB change.
 
-## Changes
-1. Extract the per-list group inside `CompletedSection` into a small `CompletedListGroup` subcomponent that holds its own `open` state (default **collapsed**, matching the parent Completed section's "everything tucked away" feel).
-2. Replace the current static group header with a button row styled like `ListCard`'s header: `ChevronDown`/`ChevronRight` + list `Icon` + title + `· kind` + `(N)` count.
-3. Render the checked items list only when `open` is true; keep existing uncheck / delete handlers unchanged.
-4. Keep the outer Completed `Collapsible` exactly as-is (still defaults closed; opening it reveals the per-list collapsibles, all collapsed).
+## Schema change (1 migration)
+- `ALTER TABLE public.expenses ADD COLUMN category TEXT NULL;`
+- No RLS / GRANT changes needed (inherits from existing `expenses rw` policy).
+- No backfill — existing rows stay NULL → render as "Unassigned".
+
+## Frontend changes
+File: `src/routes/_authenticated.app.u.$unitId.expenses.tsx`
+- Add `category` to the `expenses` select.
+- New state `category` (default `""` = Unassigned) in the Add form.
+- Build dropdown options from `DEFAULT_CATEGORIES = ["Travel", "Grocery", "Dining", "Utilities", "Entertainment", "Other"]` unioned with distinct non-null `category` values already on this unit's expenses, sorted alphabetically. First option is "Unassigned" (value = `""`).
+- Insert payload: include `category: category || null` for both one-off and recurring template inserts.
+- Render category as a small muted badge/tag next to description on each expense row (omit when null).
+
+File: `src/components/edit-expense-dialog.tsx`
+- Add `category` to `EditableExpense` type, state, dropdown (same options builder), and the `UPDATE expenses` payload (`category: category || null`).
+- Pass the unit's existing categories list in as a prop (computed once in the parent) so we don't refetch.
 
 ## Out of scope
-- No persisted open/closed state.
-- No bulk "expand all" control.
-- No changes to the open `ListCard` above or any other page.
+- No separate `expense_types` table, no admin UI to manage categories, no per-unit category management screen, no filtering/reporting by category, no migration of old "description contains 'travel'" rows.
+
+## Technical details
+```text
+expenses
+├── …existing columns
+└── category TEXT NULL          ← new
+
+Dropdown options (computed client-side):
+  [""] ∪ DEFAULT_CATEGORIES ∪ DISTINCT(expenses.category WHERE unit_id = :u)
+  display "" as "Unassigned"
+```
+
+Total surface: 1 migration, 2 edited files, 0 new components, 0 new deps.

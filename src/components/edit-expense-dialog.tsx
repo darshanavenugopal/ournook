@@ -23,21 +23,26 @@ type Member = { user_id: string; profile: Profile | null };
 type Split = { user_id: string; percentage: number };
 export type EditableExpense = {
   id: string; description: string; amount: number; paid_by: string;
-  currency: string; expense_date: string; expense_splits: Split[];
+  currency: string; expense_date: string; category: string | null;
+  expense_splits: Split[];
 };
 
+const UNASSIGNED = "__unassigned__";
+
 export function EditExpenseDialog({
-  unitId, expense, members, onOpenChange,
+  unitId, expense, members, categoryOptions, onOpenChange,
 }: {
   unitId: string;
   expense: EditableExpense | null;
   members: Member[];
+  categoryOptions: string[];
   onOpenChange: (open: boolean) => void;
 }) {
   const qc = useQueryClient();
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState("INR");
+  const [category, setCategory] = useState<string>(UNASSIGNED);
   const [paidBy, setPaidBy] = useState("");
   const [splits, setSplits] = useState<Record<string, string>>({});
   const [expenseDate, setExpenseDate] = useState<Date>(new Date());
@@ -49,6 +54,7 @@ export function EditExpenseDialog({
     setDescription(expense.description);
     setAmount(String(expense.amount));
     setCurrency(expense.currency || "INR");
+    setCategory(expense.category ?? UNASSIGNED);
     setPaidBy(expense.paid_by);
     setExpenseDate(new Date(expense.expense_date));
     const obj: Record<string, string> = {};
@@ -79,6 +85,7 @@ export function EditExpenseDialog({
       description: description.trim(),
       amount: Number(amount),
       currency,
+      category: category === UNASSIGNED ? null : category,
       paid_by: paidBy,
       expense_date: expenseDate.toISOString(),
     }).eq("id", expense.id);
@@ -148,6 +155,19 @@ export function EditExpenseDialog({
                   initialFocus className={cn("p-3 pointer-events-auto")} />
               </PopoverContent>
             </Popover>
+          </div>
+          <div className="space-y-1.5">
+            <Label>Category</Label>
+            <Select value={category} onValueChange={setCategory}>
+              <SelectTrigger><SelectValue placeholder="Unassigned" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value={UNASSIGNED}>Unassigned</SelectItem>
+                <SelectSeparator />
+                {categoryOptions.map((c) => (
+                  <SelectItem key={c} value={c}>{c}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="space-y-1.5">
             <Label>Paid by</Label>
