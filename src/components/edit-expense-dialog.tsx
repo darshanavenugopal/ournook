@@ -30,17 +30,19 @@ export type EditableExpense = {
 const UNASSIGNED = "__unassigned__";
 
 export function EditExpenseDialog({
-  unitId, expense, members, onOpenChange,
+  unitId, expense, members, categoryOptions, onOpenChange,
 }: {
   unitId: string;
   expense: EditableExpense | null;
   members: Member[];
+  categoryOptions: string[];
   onOpenChange: (open: boolean) => void;
 }) {
   const qc = useQueryClient();
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState("INR");
+  const [category, setCategory] = useState<string>(UNASSIGNED);
   const [paidBy, setPaidBy] = useState("");
   const [splits, setSplits] = useState<Record<string, string>>({});
   const [expenseDate, setExpenseDate] = useState<Date>(new Date());
