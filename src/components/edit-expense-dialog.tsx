@@ -157,6 +157,19 @@ export function EditExpenseDialog({
             </Popover>
           </div>
           <div className="space-y-1.5">
+            <Label>Category</Label>
+            <Select value={category} onValueChange={setCategory}>
+              <SelectTrigger><SelectValue placeholder="Unassigned" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value={UNASSIGNED}>Unassigned</SelectItem>
+                <SelectSeparator />
+                {categoryOptions.map((c) => (
+                  <SelectItem key={c} value={c}>{c}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
             <Label>Paid by</Label>
             <Select value={paidBy} onValueChange={setPaidBy}>
               <SelectTrigger><SelectValue /></SelectTrigger>
