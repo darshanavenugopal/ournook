@@ -289,6 +289,7 @@ function ExpensesPage() {
         unitId={unitId}
         expense={editTarget}
         members={members}
+        categoryOptions={categoryOptions}
         onOpenChange={(o) => { if (!o) setEditTarget(null); }}
       />
     </div>
