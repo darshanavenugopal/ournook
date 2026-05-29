@@ -230,11 +230,11 @@ function ExpensesPage() {
         />
       </div>
 
-      {expenses.filter((e) => !e.is_template).length === 0 ? (
+      {visibleExpenses.length === 0 ? (
         <p className="text-center text-muted-foreground py-12">No expenses yet.</p>
       ) : (
         <div className="space-y-2">
-          {expenses.filter((e) => !e.is_template).map((e) => {
+          {pagedExpenses.map((e) => {
             // Find recurring template metadata via series_id
             const template = e.series_id ? expenses.find((t) => t.is_template && t.series_id === e.series_id) : null;
             const rec = template ? describeRecurrence({
