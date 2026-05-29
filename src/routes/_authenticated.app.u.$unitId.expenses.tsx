@@ -289,6 +289,22 @@ function ExpensesPage() {
           })}
         </div>
       )}
+      {visibleExpenses.length > PAGE_SIZE && (
+        <div className="flex items-center justify-between pt-2">
+          <p className="text-xs text-muted-foreground">
+            Showing {(currentPage - 1) * PAGE_SIZE + 1}–{Math.min(currentPage * PAGE_SIZE, visibleExpenses.length)} of {visibleExpenses.length}
+          </p>
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="outline" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>
+              Previous
+            </Button>
+            <span className="text-sm text-muted-foreground">Page {currentPage} of {totalPages}</span>
+            <Button size="sm" variant="outline" disabled={currentPage >= totalPages} onClick={() => setPage(currentPage + 1)}>
+              Next
+            </Button>
+          </div>
+        </div>
+      )}
       <RecurrenceScopeDialog
         open={!!scopeTarget}
         onOpenChange={(o) => { if (!o) setScopeTarget(null); }}
