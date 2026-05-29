@@ -9,10 +9,10 @@ export const Route = createFileRoute("/_authenticated/app/u/$unitId")({
 });
 
 const TABS = [
+  { to: "/app/u/$unitId/expenses", label: "Expenses" },
   { to: "/app/u/$unitId/lists", label: "Lists" },
   { to: "/app/u/$unitId/calendar", label: "Calendar" },
   { to: "/app/u/$unitId/reminders", label: "Tasks" },
-  { to: "/app/u/$unitId/expenses", label: "Expenses" },
 ] as const;
 
 function UnitLayout() {
