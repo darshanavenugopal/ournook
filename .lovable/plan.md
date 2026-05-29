@@ -1,16 +1,15 @@
-## Changes
+## Changes (UI only, `src/routes/_authenticated.app.u.$unitId.expenses.tsx`)
 
-**1. Reorder tabs** in `src/routes/_authenticated.app.u.$unitId.tsx`
-Move Expenses to first position: Expenses, Lists, Calendar, Tasks.
+**1. Category filter state**
+- Add `const [categoryFilter, setCategoryFilter] = useState<string>("__all__")`.
+- Build filter options from existing `categoryOptions` plus a synthetic "Unassigned" entry (value `__unassigned__`, matches `category === null` — reuses existing `UNASSIGNED` constant).
 
-**2. Client-side pagination for Expenses** in `src/routes/_authenticated.app.u.$unitId.expenses.tsx`
-- Add `const PAGE_SIZE = 20` and `const [page, setPage] = useState(1)`.
-- Slice the already-grouped/sorted expense list: `expenses.slice((page-1)*PAGE_SIZE, page*PAGE_SIZE)`.
-- Render existing shadcn `Pagination` component below the list with Prev / page numbers / Next, disabled at bounds.
-- Reset page to 1 when expenses count changes (or when filters change, if any).
-- Keep the running balance computation over the full dataset (not just current page) so totals stay correct.
+**2. Filter dropdown in Balances header**
+- Inside the Balances card, replace the plain `<h2>` row with a flex row: heading on the left, compact shadcn `<Select>` on the right.
+- Options: "All categories" (default) | each category from `categoryOptions` | "Unassigned".
+- Heading text reflects the active filter, e.g. `Balances (open) · Travel` or `Balances (open) · Unassigned`. When `__all__`, unchanged.
+- Purely presentational — does NOT yet filter the underlying `balancesByCurrency` computation or expense list (that's step 3/4, out of scope for this turn).
 
 ## Out of scope
-- No server-side pagination / `.range()` (current query fetches per-unit; client paging is sufficient and consumes zero extra DB credits).
-- No schema, RLS, or query changes.
-- No filtering/search additions.
+- No changes to `balancesByCurrency`, `visibleExpenses`, or pagination behaviour.
+- No schema, query, or export changes.
