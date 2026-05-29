@@ -134,8 +134,18 @@ function ExpensesPage() {
 
   const [scopeTarget, setScopeTarget] = useState<Expense | null>(null);
   const [editTarget, setEditTarget] = useState<Expense | null>(null);
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 20;
 
   const categoryOptions = useMemo(() => buildCategoryOptions(expenses), [expenses]);
+
+  const visibleExpenses = useMemo(() => expenses.filter((e) => !e.is_template), [expenses]);
+  const totalPages = Math.max(1, Math.ceil(visibleExpenses.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pagedExpenses = useMemo(
+    () => visibleExpenses.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE),
+    [visibleExpenses, currentPage],
+  );
 
   const remove = async (e: Expense) => {
     if (e.series_id) { setScopeTarget(e); return; }
