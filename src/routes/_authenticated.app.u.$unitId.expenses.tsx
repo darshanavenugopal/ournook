@@ -135,6 +135,7 @@ function ExpensesPage() {
   const [scopeTarget, setScopeTarget] = useState<Expense | null>(null);
   const [editTarget, setEditTarget] = useState<Expense | null>(null);
   const [page, setPage] = useState(1);
+  const [categoryFilter, setCategoryFilter] = useState<string>("__all__");
   const PAGE_SIZE = 20;
 
   const categoryOptions = useMemo(() => buildCategoryOptions(expenses), [expenses]);
@@ -186,9 +187,28 @@ function ExpensesPage() {
   return (
     <div className="space-y-6">
       <div className="rounded-lg border border-border bg-card p-5">
-        <h2 className="mb-3 text-sm font-medium text-muted-foreground">
-          Balances (open) {currencies.length > 1 && <span className="ml-1">· {currencies.length} currencies</span>}
-        </h2>
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 className="text-sm font-medium text-muted-foreground">
+            Balances (open)
+            {categoryFilter !== "__all__" && (
+              <span className="ml-1">· {categoryFilter === UNASSIGNED ? "Unassigned" : categoryFilter}</span>
+            )}
+            {currencies.length > 1 && <span className="ml-1">· {currencies.length} currencies</span>}
+          </h2>
+          <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+            <SelectTrigger className="h-8 w-[160px] text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__all__">All categories</SelectItem>
+              <SelectSeparator />
+              {categoryOptions.map((c) => (
+                <SelectItem key={c} value={c}>{c}</SelectItem>
+              ))}
+              <SelectItem value={UNASSIGNED}>Unassigned</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
         {currencies.length === 0 ? (
           <p className="text-sm text-muted-foreground">No open expenses.</p>
         ) : (
