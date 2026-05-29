@@ -134,8 +134,18 @@ function ExpensesPage() {
 
   const [scopeTarget, setScopeTarget] = useState<Expense | null>(null);
   const [editTarget, setEditTarget] = useState<Expense | null>(null);
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 20;
 
   const categoryOptions = useMemo(() => buildCategoryOptions(expenses), [expenses]);
+
+  const visibleExpenses = useMemo(() => expenses.filter((e) => !e.is_template), [expenses]);
+  const totalPages = Math.max(1, Math.ceil(visibleExpenses.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pagedExpenses = useMemo(
+    () => visibleExpenses.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE),
+    [visibleExpenses, currentPage],
+  );
 
   const remove = async (e: Expense) => {
     if (e.series_id) { setScopeTarget(e); return; }
@@ -220,11 +230,11 @@ function ExpensesPage() {
         />
       </div>
 
-      {expenses.filter((e) => !e.is_template).length === 0 ? (
+      {visibleExpenses.length === 0 ? (
         <p className="text-center text-muted-foreground py-12">No expenses yet.</p>
       ) : (
         <div className="space-y-2">
-          {expenses.filter((e) => !e.is_template).map((e) => {
+          {pagedExpenses.map((e) => {
             // Find recurring template metadata via series_id
             const template = e.series_id ? expenses.find((t) => t.is_template && t.series_id === e.series_id) : null;
             const rec = template ? describeRecurrence({
@@ -277,6 +287,22 @@ function ExpensesPage() {
               </div>
             );
           })}
+        </div>
+      )}
+      {visibleExpenses.length > PAGE_SIZE && (
+        <div className="flex items-center justify-between pt-2">
+          <p className="text-xs text-muted-foreground">
+            Showing {(currentPage - 1) * PAGE_SIZE + 1}–{Math.min(currentPage * PAGE_SIZE, visibleExpenses.length)} of {visibleExpenses.length}
+          </p>
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="outline" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>
+              Previous
+            </Button>
+            <span className="text-sm text-muted-foreground">Page {currentPage} of {totalPages}</span>
+            <Button size="sm" variant="outline" disabled={currentPage >= totalPages} onClick={() => setPage(currentPage + 1)}>
+              Next
+            </Button>
+          </div>
         </div>
       )}
       <RecurrenceScopeDialog
