@@ -135,6 +135,7 @@ function ExpensesPage() {
   const [scopeTarget, setScopeTarget] = useState<Expense | null>(null);
   const [editTarget, setEditTarget] = useState<Expense | null>(null);
   const [page, setPage] = useState(1);
+  const [categoryFilter, setCategoryFilter] = useState<string>("__all__");
   const PAGE_SIZE = 20;
 
   const categoryOptions = useMemo(() => buildCategoryOptions(expenses), [expenses]);
