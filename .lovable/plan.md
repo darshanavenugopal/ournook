@@ -1,16 +1,26 @@
-## Summary
-Update the split-percentage validation message in both the Add and Edit expense dialogs to show how much is remaining or over instead of just the raw total.
+## Problem
 
-## Current behavior
-Both dialogs show: `Total: X% (must equal 100)` when the split total is off.
+In both the Add Expense and Edit Expense dialogs, the split-percentage validation text uses a middle-dot (`·`) to separate the total from the "left/over" message:
 
-## Desired behavior
-- When total < 100: `Total: (100 - X)% left (must equal 100)`
-- When total > 100: `Total: (X - 100)% over (must equal 100)`
-- When total == 100 (within tolerance): `Total: 100.00%` (no extra text)
+```
+Total: 45.00% · 55.00% left (must equal 100)
+```
 
-## Files to change
-1. `src/components/edit-expense-dialog.tsx` — line ~198-199
-2. `src/routes/_authenticated.app.u.$unitId.expenses.tsx` — line ~551-552
+Visually the dot blends in and looks confusing.
 
-No new dependencies, no DB changes, no functional changes — purely a copy/formatting update.
+## Change
+
+Swap the `·` for a pipe `|` with surrounding spaces in both dialogs. And move (must equal 100) ahead of the | separator.
+
+```
+Total: 45.00% (must equal 100) | 55.00% left
+```
+
+## Files
+
+- `src/routes/_authenticated.app.u.$unitId.expenses.tsx` (add-expense dialog)
+- `src/components/edit-expense-dialog.tsx` (edit-expense dialog)
+
+## No other impact
+
+Pure copy change. No logic, styles, or dependencies affected.

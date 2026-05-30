@@ -550,8 +550,9 @@ function AddExpenseDialog({
             ))}
             <div className={`text-xs ${Math.abs(total - 100) > 0.5 ? "text-rose-600" : "text-muted-foreground"}`}>
               Total: {total.toFixed(2)}%
-              {total < 100 - 0.5 && ` · ${(100 - total).toFixed(2)}% left (must equal 100)`}
-              {total > 100 + 0.5 && ` · ${(total - 100).toFixed(2)}% over (must equal 100)`}
+              {Math.abs(total - 100) > 0.5 && " (must equal 100)"}
+              {total < 100 - 0.5 && ` | ${(100 - total).toFixed(2)}% left`}
+              {total > 100 + 0.5 && ` | ${(total - 100).toFixed(2)}% over`}
             </div>
           </div>
           <RecurrenceFields value={recurrence} onChange={setRecurrence} />
