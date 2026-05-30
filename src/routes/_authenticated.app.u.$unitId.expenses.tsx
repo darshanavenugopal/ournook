@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, useParams } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -102,11 +102,26 @@ function ExpensesPage() {
     },
   });
 
+  const [scopeTarget, setScopeTarget] = useState<Expense | null>(null);
+  const [editTarget, setEditTarget] = useState<Expense | null>(null);
+  const [page, setPage] = useState(1);
+  const [categoryFilter, setCategoryFilter] = useState<string>("__all__");
+  const PAGE_SIZE = 20;
+
+  useEffect(() => { setPage(1); }, [categoryFilter]);
+
+  const matchesCategory = (cat: string | null) => {
+    if (categoryFilter === "__all__") return true;
+    if (categoryFilter === UNASSIGNED) return cat == null;
+    return cat === categoryFilter;
+  };
+
   // Per-currency balances: { CURRENCY: { user_id: amount } }
   const balancesByCurrency = useMemo(() => {
     const out: Record<string, Record<string, number>> = {};
     for (const e of expenses) {
       if (e.status === "settled" || e.is_template) continue;
+      if (!matchesCategory(e.category)) continue;
       const cur = e.currency || "INR";
       if (!out[cur]) {
         out[cur] = {};
@@ -118,7 +133,7 @@ function ExpensesPage() {
       }
     }
     return out;
-  }, [expenses, members]);
+  }, [expenses, members, categoryFilter]);
 
   const currencies = Object.keys(balancesByCurrency);
 
@@ -132,15 +147,12 @@ function ExpensesPage() {
     qc.invalidateQueries({ queryKey: ["expenses", unitId] });
   };
 
-  const [scopeTarget, setScopeTarget] = useState<Expense | null>(null);
-  const [editTarget, setEditTarget] = useState<Expense | null>(null);
-  const [page, setPage] = useState(1);
-  const [categoryFilter, setCategoryFilter] = useState<string>("__all__");
-  const PAGE_SIZE = 20;
-
   const categoryOptions = useMemo(() => buildCategoryOptions(expenses), [expenses]);
 
-  const visibleExpenses = useMemo(() => expenses.filter((e) => !e.is_template), [expenses]);
+  const visibleExpenses = useMemo(
+    () => expenses.filter((e) => !e.is_template && matchesCategory(e.category)),
+    [expenses, categoryFilter],
+  );
   const totalPages = Math.max(1, Math.ceil(visibleExpenses.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
   const pagedExpenses = useMemo(

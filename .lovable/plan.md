@@ -1,15 +1,22 @@
-## Changes (UI only, `src/routes/_authenticated.app.u.$unitId.expenses.tsx`)
+Make the existing category filter actually filter both the balance dashboard and the expense list below.
 
-**1. Category filter state**
-- Add `const [categoryFilter, setCategoryFilter] = useState<string>("__all__")`.
-- Build filter options from existing `categoryOptions` plus a synthetic "Unassigned" entry (value `__unassigned__`, matches `category === null` — reuses existing `UNASSIGNED` constant).
+**Single file:** `src/routes/_authenticated.app.u.$unitId.expenses.tsx`
 
-**2. Filter dropdown in Balances header**
-- Inside the Balances card, replace the plain `<h2>` row with a flex row: heading on the left, compact shadcn `<Select>` on the right.
-- Options: "All categories" (default) | each category from `categoryOptions` | "Unassigned".
-- Heading text reflects the active filter, e.g. `Balances (open) · Travel` or `Balances (open) · Unassigned`. When `__all__`, unchanged.
-- Purely presentational — does NOT yet filter the underlying `balancesByCurrency` computation or expense list (that's step 3/4, out of scope for this turn).
+### Changes
 
-## Out of scope
-- No changes to `balancesByCurrency`, `visibleExpenses`, or pagination behaviour.
-- No schema, query, or export changes.
+1. **Filter balances (`balancesByCurrency`)**
+   - Add `categoryFilter` as a dependency to the existing `balancesByCurrency` `useMemo`.
+   - Before processing each expense, check:
+     - `categoryFilter === "__all__"` → include
+     - `categoryFilter === "__unassigned__"` → include only if `e.category == null`
+     - otherwise → include only if `e.category === categoryFilter`
+
+2. **Filter expense list (`visibleExpenses`)**
+   - Apply the exact same category check to `visibleExpenses` before pagination.
+   - The paginated `pagedExpenses`, page count, and "Showing X–Y of Z" label will automatically reflect the filtered set.
+
+3. **Reset page on filter change**
+   - Add a `useEffect` that sets `page` to `1` whenever `categoryFilter` changes.
+   - Prevents being stuck on an empty page when switching from a large category to a small one while on a high page number.
+
+No schema changes, no new queries, no new dependencies — purely client-side filtering of data already loaded into the component.
