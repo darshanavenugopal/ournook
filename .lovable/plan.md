@@ -1,22 +1,16 @@
-Make the existing category filter actually filter both the balance dashboard and the expense list below.
+## Summary
+Update the split-percentage validation message in both the Add and Edit expense dialogs to show how much is remaining or over instead of just the raw total.
 
-**Single file:** `src/routes/_authenticated.app.u.$unitId.expenses.tsx`
+## Current behavior
+Both dialogs show: `Total: X% (must equal 100)` when the split total is off.
 
-### Changes
+## Desired behavior
+- When total < 100: `Total: (100 - X)% left (must equal 100)`
+- When total > 100: `Total: (X - 100)% over (must equal 100)`
+- When total == 100 (within tolerance): `Total: 100.00%` (no extra text)
 
-1. **Filter balances (`balancesByCurrency`)**
-   - Add `categoryFilter` as a dependency to the existing `balancesByCurrency` `useMemo`.
-   - Before processing each expense, check:
-     - `categoryFilter === "__all__"` → include
-     - `categoryFilter === "__unassigned__"` → include only if `e.category == null`
-     - otherwise → include only if `e.category === categoryFilter`
+## Files to change
+1. `src/components/edit-expense-dialog.tsx` — line ~198-199
+2. `src/routes/_authenticated.app.u.$unitId.expenses.tsx` — line ~551-552
 
-2. **Filter expense list (`visibleExpenses`)**
-   - Apply the exact same category check to `visibleExpenses` before pagination.
-   - The paginated `pagedExpenses`, page count, and "Showing X–Y of Z" label will automatically reflect the filtered set.
-
-3. **Reset page on filter change**
-   - Add a `useEffect` that sets `page` to `1` whenever `categoryFilter` changes.
-   - Prevents being stuck on an empty page when switching from a large category to a small one while on a high page number.
-
-No schema changes, no new queries, no new dependencies — purely client-side filtering of data already loaded into the component.
+No new dependencies, no DB changes, no functional changes — purely a copy/formatting update.
