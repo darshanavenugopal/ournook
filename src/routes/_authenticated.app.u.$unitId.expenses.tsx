@@ -139,6 +139,27 @@ function ExpensesPage() {
 
   const currencies = Object.keys(balancesByCurrency);
 
+  // Per-currency totals spent: { CURRENCY: { total, count, byPayer } }
+  const totalsByCurrency = useMemo(() => {
+    const out: Record<string, { total: number; count: number; byPayer: Record<string, number> }> = {};
+    for (const e of expenses) {
+      if (e.is_template) continue;
+      if (!matchesCategory(e.category)) continue;
+      const cur = e.currency || "INR";
+      if (!out[cur]) {
+        out[cur] = { total: 0, count: 0, byPayer: {} };
+        for (const m of members) out[cur].byPayer[m.user_id] = 0;
+      }
+      const amt = Number(e.amount);
+      out[cur].total += amt;
+      out[cur].count += 1;
+      out[cur].byPayer[e.paid_by] = (out[cur].byPayer[e.paid_by] ?? 0) + amt;
+    }
+    return out;
+  }, [expenses, members, categoryFilter]);
+
+  const totalsCurrencies = Object.keys(totalsByCurrency);
+
   const nameOf = (uid: string) =>
     members.find((m) => m.user_id === uid)?.profile?.display_name
     ?? members.find((m) => m.user_id === uid)?.profile?.email
