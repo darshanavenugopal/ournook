@@ -224,11 +224,16 @@ function ExpensesPage() {
       <div className="rounded-lg border border-border bg-card p-5">
         <div className="mb-3 flex items-center justify-between gap-2">
           <h2 className="text-sm font-medium text-muted-foreground">
-            Balances (open)
+            {summaryView === "balances" ? "Balances (open)" : "Totals spent"}
             {categoryFilter !== "__all__" && (
               <span className="ml-1">· {categoryFilter === UNASSIGNED ? "Unassigned" : categoryFilter}</span>
             )}
-            {currencies.length > 1 && <span className="ml-1">· {currencies.length} currencies</span>}
+            {summaryView === "balances" && currencies.length > 1 && (
+              <span className="ml-1">· {currencies.length} currencies</span>
+            )}
+            {summaryView === "totals" && totalsCurrencies.length > 1 && (
+              <span className="ml-1">· {totalsCurrencies.length} currencies</span>
+            )}
           </h2>
           <Select value={categoryFilter} onValueChange={setCategoryFilter}>
             <SelectTrigger className="h-8 w-[160px] text-xs">
@@ -244,35 +249,85 @@ function ExpensesPage() {
             </SelectContent>
           </Select>
         </div>
-        {currencies.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No open expenses.</p>
-        ) : (
-          <div className="space-y-4">
-            {currencies.map((cur) => (
-              <div key={cur}>
-                {currencies.length > 1 && (
-                  <div className="mb-1 text-xs font-medium text-muted-foreground">{cur}</div>
-                )}
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {members.map((m) => {
-                    const bal = balancesByCurrency[cur][m.user_id] ?? 0;
-                    return (
-                      <div key={m.user_id} className="flex items-center justify-between rounded-md bg-background px-3 py-2">
-                        <span>{m.profile?.display_name ?? m.profile?.email}</span>
-                        <span className={`font-mono text-sm ${bal > 0.005 ? "text-emerald-600" : bal < -0.005 ? "text-rose-600" : "text-muted-foreground"}`}>
-                          {bal >= 0 ? "+" : ""}{formatAmount(bal, cur)}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
+        <Tabs value={summaryView} onValueChange={(v) => setSummaryView(v as "balances" | "totals")} className="mb-3">
+          <TabsList className="h-8">
+            <TabsTrigger value="balances" className="text-xs">Balances</TabsTrigger>
+            <TabsTrigger value="totals" className="text-xs">Totals</TabsTrigger>
+          </TabsList>
+        </Tabs>
+        {summaryView === "balances" ? (
+          <>
+            {currencies.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No open expenses.</p>
+            ) : (
+              <div className="space-y-4">
+                {currencies.map((cur) => (
+                  <div key={cur}>
+                    {currencies.length > 1 && (
+                      <div className="mb-1 text-xs font-medium text-muted-foreground">{cur}</div>
+                    )}
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {members.map((m) => {
+                        const bal = balancesByCurrency[cur][m.user_id] ?? 0;
+                        return (
+                          <div key={m.user_id} className="flex items-center justify-between rounded-md bg-background px-3 py-2">
+                            <span>{m.profile?.display_name ?? m.profile?.email}</span>
+                            <span className={`font-mono text-sm ${bal > 0.005 ? "text-emerald-600" : bal < -0.005 ? "text-rose-600" : "text-muted-foreground"}`}>
+                              {bal >= 0 ? "+" : ""}{formatAmount(bal, cur)}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
+            )}
+            <p className="mt-3 text-xs text-muted-foreground">
+              Positive = the unit owes you. Negative = you owe the unit. No FX conversion — balances are tracked per currency.
+            </p>
+          </>
+        ) : (
+          <>
+            {totalsCurrencies.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No expenses match this filter.</p>
+            ) : (
+              <div className="space-y-4">
+                {totalsCurrencies.map((cur) => {
+                  const t = totalsByCurrency[cur];
+                  return (
+                    <div key={cur}>
+                      <div className="mb-2 flex items-baseline justify-between">
+                        <div className="text-xs font-medium text-muted-foreground">
+                          {cur} · {t.count} {t.count === 1 ? "expense" : "expenses"}
+                        </div>
+                        <div className="font-mono text-lg font-semibold text-foreground">
+                          {formatAmount(t.total, cur)}
+                        </div>
+                      </div>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {members.map((m) => {
+                          const paid = t.byPayer[m.user_id] ?? 0;
+                          return (
+                            <div key={m.user_id} className="flex items-center justify-between rounded-md bg-background px-3 py-2">
+                              <span>{m.profile?.display_name ?? m.profile?.email}</span>
+                              <span className="font-mono text-sm text-muted-foreground">
+                                {formatAmount(paid, cur)}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            <p className="mt-3 text-xs text-muted-foreground">
+              Totals include settled expenses and reflect actual spending. Per-member rows show how much each person paid out-of-pocket. No FX conversion — totals are per currency.
+            </p>
+          </>
         )}
-        <p className="mt-3 text-xs text-muted-foreground">
-          Positive = the unit owes you. Negative = you owe the unit. No FX conversion — balances are tracked per currency.
-        </p>
       </div>
 
       <div className="flex flex-wrap justify-end gap-2">
