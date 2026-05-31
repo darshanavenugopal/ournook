@@ -1,26 +1,48 @@
-## Problem
+## Goal
 
-In both the Add Expense and Edit Expense dialogs, the split-percentage validation text uses a middle-dot (`·`) to separate the total from the "left/over" message:
+On the expenses dashboard, let users switch the summary card between two views:
 
-```
-Total: 45.00% · 55.00% left (must equal 100)
-```
+1. **Balances** — current "who owes how much" view (unchanged).
+2. **Totals spent** — how much was actually spent, per currency, honoring the current category filter.
 
-Visually the dot blends in and looks confusing.
+## UX
 
-## Change
+In the summary card header (`src/routes/_authenticated.app.u.$unitId.expenses.tsx`, ~line 201), add a small Tabs control (shadcn `Tabs`) with two options: **Balances** and **Totals**. The category `Select` stays where it is and applies to both views.
 
-Swap the `·` for a pipe `|` with surrounding spaces in both dialogs. And move (must equal 100) ahead of the | separator.
+Header title updates with the active view:
+- Balances view: `Balances (open) · <Category>` (current behavior).
+- Totals view: `Totals spent · <Category>`.
 
-```
-Total: 45.00% (must equal 100) | 55.00% left
-```
+## Totals view content
 
-## Files
+For each currency present in the filtered, non-template expenses:
 
-- `src/routes/_authenticated.app.u.$unitId.expenses.tsx` (add-expense dialog)
-- `src/components/edit-expense-dialog.tsx` (edit-expense dialog)
+- **Total spent** — sum of `amount` across all matching expenses (single big number, per currency).
+- **Breakdown by payer** — one row per member showing how much that person paid out-of-pocket (sum of `amount` where `paid_by = user_id`). Mirrors the two-column layout of the balances grid for visual consistency.
+- **Count** — small muted label: "N expenses".
 
-## No other impact
+Scope rules (match existing balances logic):
+- Exclude templates (`is_template = false`).
+- Apply `matchesCategory(e.category)` with the active category filter.
+- Include all statuses (open + settled) so "totals spent" reflects real spending, not just unsettled. Footer note clarifies this.
 
-Pure copy change. No logic, styles, or dependencies affected.
+Empty state: "No expenses match this filter."
+
+Footer helper text swaps with the view:
+- Balances: existing "Positive = the unit owes you…" line.
+- Totals: "Totals include settled expenses. No FX conversion — totals are per currency."
+
+## Implementation notes (technical)
+
+- Add `const [summaryView, setSummaryView] = useState<"balances" | "totals">("balances")`.
+- Add a `totalsByCurrency` `useMemo` alongside `balancesByCurrency`: `{ [currency]: { total: number, count: number, byPayer: Record<userId, number> } }`. Iterate `expenses`, skip templates, apply `matchesCategory`, accumulate.
+- Reuse `formatAmount` and the existing currency-loop structure.
+- Render the two views as sibling blocks gated on `summaryView`; keep the category `Select` and currency loop shared.
+- No DB, schema, query, or routing changes. No new dependencies (Tabs is already in `src/components/ui/tabs.tsx`).
+- Files touched: `src/routes/_authenticated.app.u.$unitId.expenses.tsx` only.
+
+## Out of scope
+
+- No changes to the expenses list below the summary (already filtered by category).
+- No FX conversion across currencies.
+- No per-category breakdown inside the Totals view (filter handles that).
