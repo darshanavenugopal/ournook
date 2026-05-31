@@ -107,6 +107,7 @@ function ExpensesPage() {
   const [editTarget, setEditTarget] = useState<Expense | null>(null);
   const [page, setPage] = useState(1);
   const [categoryFilter, setCategoryFilter] = useState<string>("__all__");
+  const [summaryView, setSummaryView] = useState<"balances" | "totals">("balances");
   const PAGE_SIZE = 20;
 
   useEffect(() => { setPage(1); }, [categoryFilter]);
