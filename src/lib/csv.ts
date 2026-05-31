@@ -2,7 +2,10 @@
 
 function escapeCell(v: unknown): string {
   if (v === null || v === undefined) return "";
-  const s = String(v);
+  let s = String(v);
+  // Prevent CSV formula injection: prefix risky leading characters with a single quote
+  // so spreadsheet apps (Excel, LibreOffice, Google Sheets) treat them as text.
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
   if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
   return s;
 }
