@@ -21,6 +21,7 @@ import { RecurrenceScopeDialog, type RecurrenceScope } from "@/components/recurr
 import { EMPTY_RECURRENCE, describeRecurrence, type Recurrence } from "@/lib/recurrence";
 import { ExportExpensesDialog } from "@/components/export-expenses-dialog";
 import { EditExpenseDialog } from "@/components/edit-expense-dialog";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 
 import { toast } from "sonner";
