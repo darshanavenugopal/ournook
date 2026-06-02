@@ -296,29 +296,15 @@ function ListCard({ list, unitId }: { list: List; unitId: string }) {
       {open && (
         <div className="border-t border-border p-4 space-y-2">
           {items.filter((i) => !i.checked).map((item) => (
-            <div key={item.id} className="flex items-center gap-3 group">
-              <Checkbox checked={item.checked} onCheckedChange={() => toggle(item)} />
-              <span className={`flex-1 text-sm ${item.checked ? "line-through text-muted-foreground" : ""}`}>
-                {item.content}
-              </span>
-              {list.kind === "todo" && !item.task_id && (
-                <Button
-                  variant="ghost" size="sm"
-                  className="opacity-0 group-hover:opacity-100 h-7"
-                  onClick={() => convertToTask(item)}
-                  title="Convert to task"
-                >
-                  <CheckSquare className="h-3.5 w-3.5" /> Task
-                </Button>
-              )}
-              {item.task_id && (
-                <span className="text-[10px] uppercase tracking-wide text-muted-foreground">Task</span>
-              )}
-              <Button variant="ghost" size="icon" className="opacity-0 group-hover:opacity-100"
-                onClick={() => remove(item)}>
-                <Trash2 className="h-3.5 w-3.5" />
-              </Button>
-            </div>
+            <ListItemRow
+              key={item.id}
+              item={item}
+              listId={list.id}
+              listKind={list.kind}
+              onToggle={toggle}
+              onRemove={remove}
+              onConvertToTask={convertToTask}
+            />
           ))}
           <div className="flex gap-2 pt-2">
             <Input
@@ -331,6 +317,86 @@ function ListCard({ list, unitId }: { list: List; unitId: string }) {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function ListItemRow({
+  item, listId, listKind, onToggle, onRemove, onConvertToTask,
+}: {
+  item: Item;
+  listId: string;
+  listKind: string;
+  onToggle: (item: Item) => void;
+  onRemove: (item: Item) => void;
+  onConvertToTask: (item: Item) => void;
+}) {
+  const qc = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(item.content);
+
+  const startEdit = () => {
+    setDraft(item.content);
+    setEditing(true);
+  };
+
+  const saveEdit = async () => {
+    const next = draft.trim();
+    if (!next || next === item.content) {
+      setEditing(false);
+      setDraft(item.content);
+      return;
+    }
+    const { error } = await supabase.from("list_items").update({ content: next }).eq("id", item.id);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    setEditing(false);
+    qc.invalidateQueries({ queryKey: ["list-items", listId] });
+  };
+
+  return (
+    <div className="flex items-center gap-3 group">
+      <Checkbox checked={item.checked} onCheckedChange={() => onToggle(item)} />
+      {editing ? (
+        <Input
+          autoFocus
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") { e.preventDefault(); saveEdit(); }
+            if (e.key === "Escape") { setDraft(item.content); setEditing(false); }
+          }}
+          onBlur={saveEdit}
+          className="h-7 flex-1"
+        />
+      ) : (
+        <button
+          type="button"
+          onClick={startEdit}
+          className="flex-1 text-left text-sm hover:text-foreground/80 transition-colors"
+        >
+          {item.content}
+        </button>
+      )}
+      {listKind === "todo" && !item.task_id && !editing && (
+        <Button
+          variant="ghost" size="sm"
+          className="opacity-0 group-hover:opacity-100 h-7"
+          onClick={() => onConvertToTask(item)}
+          title="Convert to task"
+        >
+          <CheckSquare className="h-3.5 w-3.5" /> Task
+        </Button>
+      )}
+      {item.task_id && (
+        <span className="text-[10px] uppercase tracking-wide text-muted-foreground">Task</span>
+      )}
+      <Button variant="ghost" size="icon" className="opacity-0 group-hover:opacity-100"
+        onClick={() => onRemove(item)}>
+        <Trash2 className="h-3.5 w-3.5" />
+      </Button>
     </div>
   );
 }
