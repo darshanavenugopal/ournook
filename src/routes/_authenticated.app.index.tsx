@@ -224,7 +224,7 @@ function UnitPicker() {
         )}
 
         <div className="mb-4 flex items-center justify-between gap-2">
-          <h2 className="text-xl font-semibold">Your nooks</h2>
+          <h2 className="text-xl font-semibold">{units.length === 1 ? "Nook" : "Nooks"}</h2>
           <div className="flex items-center gap-2">
             <Dialog open={codeOpen} onOpenChange={setCodeOpen}>
               <DialogTrigger asChild>

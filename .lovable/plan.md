@@ -1,17 +1,19 @@
 ## Goal
-Let users edit the text of an existing list item by tapping it.
 
-## Behavior
-- Tapping the text of an open (unchecked) item turns it into an inline input pre-filled with the current content.
-- Enter or blur saves; Escape cancels. Empty/unchanged input cancels without a DB write.
-- Save uses `supabase.from("list_items").update({ content }).eq("id", item.id)`, then invalidates `["list-items", list.id]`. Errors via `toast.error`.
-- The checkbox, "Task" convert button, and delete button stay clickable (the input is a sibling, not a wrapper).
-- Completed items in `CompletedListGroup` remain read-only (they are crossed-out history). Out of scope unless requested.
+On the authenticated landing page (`/app`), the "Your nooks" heading should read:
 
-## Implementation (single file: `src/routes/_authenticated.app.u.$unitId.lists.tsx`)
-- Extract the row inside `ListCard`'s `items.filter(...).map(...)` into a small `ListItemRow` component (keeps per-row edit state isolated).
-- State: `editing: boolean`, `draft: string`.
-- Render: when not editing, a `<button>` wrapping the content span (full-width, left-aligned, same styling) that sets `editing=true` and seeds `draft`. When editing, render `<Input autoFocus>` with the existing handlers.
-- Reuse the rename pattern already used for list titles (lines 264–276) for consistency.
+- **"Nook"** when the user belongs to exactly one nook.
+- **"Nooks"** when the user belongs to more than one nook.
 
-No DB, schema, or routing changes.
+## Changes
+
+**File: `src/routes/_authenticated.app.index.tsx**`
+
+- Line 227: Replace the static `<h2>Your nooks</h2>` with a conditional string that checks `units.length`.
+  - `units.length === 1` → `"Nook"`
+  - `units.length > 1`  → `"Nooks"`
+
+## Technical notes
+
+- The `units` array is already in scope (fetched via the `my-units` query on line 34).
+- No database, routing, or dependency changes required.
