@@ -212,7 +212,7 @@ function TasksPage() {
         <>
           <section className="space-y-2">
             <h2 className="text-sm font-medium text-muted-foreground">Open ({open_.length})</h2>
-            {open_.map((t) => <TaskRow key={t.id} task={t} onToggle={toggleComplete} onDelete={remove} />)}
+            {open_.map((t) => <TaskRow key={t.id} task={t} onToggle={toggleComplete} onDelete={remove} onEdit={setEditTarget} />)}
             {open_.length === 0 && <p className="text-sm text-muted-foreground">All done. 🎉</p>}
           </section>
 
@@ -224,7 +224,7 @@ function TasksPage() {
               >
                 {showCompleted ? "Hide" : "Show"} completed ({done.length})
               </button>
-              {showCompleted && done.map((t) => <TaskRow key={t.id} task={t} onToggle={toggleComplete} onDelete={remove} />)}
+              {showCompleted && done.map((t) => <TaskRow key={t.id} task={t} onToggle={toggleComplete} onDelete={remove} onEdit={setEditTarget} />)}
             </section>
           )}
         </>
@@ -234,6 +234,12 @@ function TasksPage() {
         onOpenChange={(o) => { if (!o) setScopeTarget(null); }}
         action="delete"
         onConfirm={removeWithScope}
+      />
+      <EditTaskDialog
+        task={editTarget}
+        unitId={unitId}
+        onClose={() => setEditTarget(null)}
+        onSaved={() => qc.invalidateQueries({ queryKey: ["reminders", unitId] })}
       />
     </div>
   );
