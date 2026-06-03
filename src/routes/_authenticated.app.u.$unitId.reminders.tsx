@@ -247,11 +247,12 @@ function TasksPage() {
 
 
 function TaskRow({
-  task, onToggle, onDelete,
+  task, onToggle, onDelete, onEdit,
 }: {
   task: Task;
   onToggle: (t: Task) => void;
   onDelete: (t: Task) => void;
+  onEdit: (t: Task) => void;
 }) {
   const done = !!task.completed_at;
   const rec = describeRecurrence({
@@ -264,7 +265,11 @@ function TaskRow({
     <div className="flex items-start justify-between rounded-lg border border-border bg-card p-4 group">
       <div className="flex items-start gap-3 flex-1">
         <Checkbox checked={done} onCheckedChange={() => onToggle(task)} className="mt-1" />
-        <div className="flex-1">
+        <button
+          type="button"
+          onClick={() => onEdit(task)}
+          className="flex-1 text-left hover:opacity-80 transition-opacity"
+        >
           <div className={`font-medium flex items-center gap-2 ${done ? "line-through text-muted-foreground" : ""}`}>
             {task.title}
             {rec && <Repeat className="h-3.5 w-3.5 text-primary" aria-label={rec} />}
@@ -281,11 +286,152 @@ function TaskRow({
               Due {new Date(task.due_at).toLocaleString()}
             </div>
           )}
-        </div>
+        </button>
       </div>
       <Button size="icon" variant="ghost" onClick={() => onDelete(task)} className="opacity-0 group-hover:opacity-100">
         <Trash2 className="h-4 w-4" />
       </Button>
     </div>
+  );
+}
+
+function EditTaskDialog({
+  task, unitId, onClose, onSaved,
+}: {
+  task: Task | null;
+  unitId: string;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [title, setTitle] = useState("");
+  const [notes, setNotes] = useState("");
+  const [dueDate, setDueDate] = useState("");
+  const [dueTime, setDueTime] = useState("");
+  const [recurrence, setRecurrence] = useState<Recurrence>(EMPTY_RECURRENCE);
+  const [saving, setSaving] = useState(false);
+  const [scopePending, setScopePending] = useState(false);
+
+  useEffect(() => {
+    if (!task) return;
+    setTitle(task.title);
+    setNotes(task.notes ?? "");
+    const { date, time } = splitLocalDateTime(task.due_at);
+    setDueDate(date);
+    setDueTime(time);
+    setRecurrence({
+      freq: (task.recurrence_freq as Recurrence["freq"]) ?? null,
+      interval: task.recurrence_interval ?? 1,
+      count: task.recurrence_count,
+      until: task.recurrence_until,
+    });
+  }, [task]);
+
+  if (!task) return null;
+
+  const buildPatch = () => ({
+    title: title.trim(),
+    notes: notes.trim() || null,
+    due_at: combineDateTime(dueDate, dueTime),
+    recurrence_freq: recurrence.freq,
+    recurrence_interval: recurrence.interval,
+    recurrence_count: recurrence.count,
+    recurrence_until: recurrence.until,
+  });
+
+  const saveSingle = async () => {
+    if (!title.trim()) return toast.error("Title is required.");
+    const patch = buildPatch();
+    if (recurrence.freq && !patch.due_at) {
+      return toast.error("Recurring tasks need a due date.");
+    }
+    setSaving(true);
+    try {
+      const update: Record<string, unknown> = { ...patch };
+      // If this task is becoming recurring for the first time, assign a series id.
+      if (recurrence.freq && !task.series_id) {
+        update.series_id = crypto.randomUUID();
+      }
+      const { error } = await supabase.from("reminders").update(update).eq("id", task.id);
+      if (error) return toast.error(error.message);
+      toast.success("Task updated");
+      onSaved();
+      onClose();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const saveWithScope = async (scope: RecurrenceScope) => {
+    if (!title.trim()) return toast.error("Title is required.");
+    setSaving(true);
+    try {
+      if (scope === "this") {
+        const patch = buildPatch();
+        const { error } = await supabase.from("reminders").update(patch).eq("id", task.id);
+        if (error) return toast.error(error.message);
+      } else {
+        const patch: Record<string, unknown> = {
+          title: title.trim(),
+          notes: notes.trim() || null,
+          recurrence_freq: recurrence.freq,
+          recurrence_interval: recurrence.interval,
+          recurrence_count: recurrence.count,
+          recurrence_until: recurrence.until,
+        };
+        const { error } = await supabase.rpc("update_reminders_future", {
+          _series: task.series_id!,
+          _from: task.due_at ?? new Date().toISOString(),
+          _patch: patch as never,
+          _all: scope === "all",
+        });
+        if (error) return toast.error(error.message);
+      }
+      toast.success("Task updated");
+      onSaved();
+      setScopePending(false);
+      onClose();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const onSaveClick = () => {
+    if (task.series_id) setScopePending(true);
+    else saveSingle();
+  };
+
+  return (
+    <>
+      <Dialog open={!!task && !scopePending} onOpenChange={(o) => { if (!o) onClose(); }}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Edit task</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1.5"><Label>Title</Label><Input value={title} onChange={(e) => setTitle(e.target.value)} /></div>
+            <div className="space-y-1.5"><Label>Notes (optional)</Label><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label>Due date (optional)</Label>
+                <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Time (defaults 08:00)</Label>
+                <Input type="time" value={dueTime} onChange={(e) => setDueTime(e.target.value)} disabled={!dueDate} />
+              </div>
+            </div>
+            <RecurrenceFields value={recurrence} onChange={setRecurrence} />
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={onClose}>Cancel</Button>
+            <Button onClick={onSaveClick} disabled={saving}>{saving ? "Saving…" : "Save"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <RecurrenceScopeDialog
+        open={scopePending}
+        onOpenChange={(o) => { if (!o) setScopePending(false); }}
+        action="edit"
+        onConfirm={saveWithScope}
+      />
+    </>
   );
 }
