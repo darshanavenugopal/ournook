@@ -134,6 +134,7 @@ function TasksPage() {
   };
 
   const [scopeTarget, setScopeTarget] = useState<Task | null>(null);
+  const [editTarget, setEditTarget] = useState<Task | null>(null);
 
   const remove = async (t: Task) => {
     if (t.series_id) { setScopeTarget(t); return; }
