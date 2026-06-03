@@ -46,6 +46,18 @@ function combineDateTime(dateStr: string, timeStr: string): string | null {
   return d.toISOString();
 }
 
+/** Split an ISO timestamp into local date (YYYY-MM-DD) and time (HH:MM) strings. */
+function splitLocalDateTime(iso: string | null): { date: string; time: string } {
+  if (!iso) return { date: "", time: "" };
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return { date: "", time: "" };
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return {
+    date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+    time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+  };
+}
+
 function TasksPage() {
   const { unitId } = useParams({ from: "/_authenticated/app/u/$unitId/reminders" });
   const qc = useQueryClient();
