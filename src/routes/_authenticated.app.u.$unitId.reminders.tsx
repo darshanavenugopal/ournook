@@ -346,11 +346,11 @@ function EditTaskDialog({
     }
     setSaving(true);
     try {
-      const update: Record<string, unknown> = { ...patch };
-      // If this task is becoming recurring for the first time, assign a series id.
-      if (recurrence.freq && !task.series_id) {
-        update.series_id = crypto.randomUUID();
-      }
+      const update = {
+        ...patch,
+        // If this task is becoming recurring for the first time, assign a series id.
+        ...(recurrence.freq && !task.series_id ? { series_id: crypto.randomUUID() } : {}),
+      };
       const { error } = await supabase.from("reminders").update(update).eq("id", task.id);
       if (error) return toast.error(error.message);
       toast.success("Task updated");
