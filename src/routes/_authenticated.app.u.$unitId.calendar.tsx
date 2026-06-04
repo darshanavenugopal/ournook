@@ -97,7 +97,7 @@ function CalendarPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("reminders")
-        .select("id, title, notes, due_at, completed_at")
+        .select("*")
         .eq("unit_id", unitId)
         .is("deleted_at", null)
         .not("due_at", "is", null);
