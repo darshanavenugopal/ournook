@@ -467,6 +467,15 @@ function CalendarPage() {
         action="delete"
         onConfirm={removeEventWithScope}
       />
+      <EditTaskDialog
+        task={editingTask}
+        unitId={unitId}
+        onClose={() => setEditingTask(null)}
+        onSaved={() => {
+          qc.invalidateQueries({ queryKey: ["calendar-tasks", unitId] });
+          qc.invalidateQueries({ queryKey: ["reminders", unitId] });
+        }}
+      />
     </div>
   );
 }
