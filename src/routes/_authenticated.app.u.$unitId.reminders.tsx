@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { createFileRoute, useParams } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,49 +14,13 @@ import { Plus, Trash2, CheckSquare, Repeat } from "lucide-react";
 import { RecurrenceFields } from "@/components/recurrence-fields";
 import { RecurrenceScopeDialog, type RecurrenceScope } from "@/components/recurrence-scope-dialog";
 import { EMPTY_RECURRENCE, describeRecurrence, type Recurrence } from "@/lib/recurrence";
+import { EditTaskDialog, combineDateTime, type Task } from "@/components/edit-task-dialog";
 import { toast } from "sonner";
 
 
 export const Route = createFileRoute("/_authenticated/app/u/$unitId/reminders")({
   component: TasksPage,
 });
-
-type Task = {
-  id: string;
-  title: string;
-  notes: string | null;
-  due_at: string | null;
-  created_at: string;
-  completed_at: string | null;
-  list_item_id: string | null;
-  recurrence_freq: string | null;
-  recurrence_interval: number;
-  recurrence_count: number | null;
-  recurrence_until: string | null;
-  series_id: string | null;
-};
-
-/** If user picks date only (no time), default to 8 AM local. */
-function combineDateTime(dateStr: string, timeStr: string): string | null {
-  if (!dateStr) return null;
-  const time = timeStr || "08:00";
-  // Treat as local time, then convert to ISO.
-  const d = new Date(`${dateStr}T${time}:00`);
-  if (isNaN(d.getTime())) return null;
-  return d.toISOString();
-}
-
-/** Split an ISO timestamp into local date (YYYY-MM-DD) and time (HH:MM) strings. */
-function splitLocalDateTime(iso: string | null): { date: string; time: string } {
-  if (!iso) return { date: "", time: "" };
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return { date: "", time: "" };
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return {
-    date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
-    time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
-  };
-}
 
 function TasksPage() {
   const { unitId } = useParams({ from: "/_authenticated/app/u/$unitId/reminders" });
