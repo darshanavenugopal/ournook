@@ -19,6 +19,7 @@ import { eventToIcs, eventsToIcs, downloadIcs } from "@/lib/ics";
 import { RecurrenceFields } from "@/components/recurrence-fields";
 import { RecurrenceScopeDialog, type RecurrenceScope } from "@/components/recurrence-scope-dialog";
 import { EMPTY_RECURRENCE, describeRecurrence, expandOccurrences, truncateRule, tailRule, addStep, type Recurrence } from "@/lib/recurrence";
+import { EditTaskDialog, type Task } from "@/components/edit-task-dialog";
 import "react-big-calendar/lib/css/react-big-calendar.css";
 
 
@@ -45,13 +46,7 @@ type EventRow = {
   is_template: boolean;
 };
 
-type ReminderRow = {
-  id: string;
-  title: string;
-  notes: string | null;
-  due_at: string | null;
-  completed_at: string | null;
-};
+type ReminderRow = Task;
 
 type CalItem =
   | { kind: "event"; id: string; title: string; start: Date; end: Date; allDay: boolean; resource: EventRow; occurrenceIndex: number; occurrenceStart: Date }
@@ -73,6 +68,7 @@ function CalendarPage() {
   const [editingOcc, setEditingOcc] = useState<{ index: number; start: Date } | null>(null);
   const [open, setOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ event: EventRow; index: number; start: Date } | null>(null);
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
 
 
   const { data: unit } = useQuery({
@@ -102,7 +98,7 @@ function CalendarPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("reminders")
-        .select("id, title, notes, due_at, completed_at")
+        .select("*")
         .eq("unit_id", unitId)
         .is("deleted_at", null)
         .not("due_at", "is", null);
@@ -273,9 +269,7 @@ function CalendarPage() {
       setEditingOcc({ index: it.occurrenceIndex, start: it.occurrenceStart });
       setOpen(true);
     } else {
-      toast(`Task: ${it.resource.title}`, {
-        description: "Edit this task on the Tasks tab.",
-      });
+      setEditingTask(it.resource);
     }
   };
 
@@ -472,6 +466,15 @@ function CalendarPage() {
         onOpenChange={(o) => { if (!o) setDeleteTarget(null); }}
         action="delete"
         onConfirm={removeEventWithScope}
+      />
+      <EditTaskDialog
+        task={editingTask}
+        unitId={unitId}
+        onClose={() => setEditingTask(null)}
+        onSaved={() => {
+          qc.invalidateQueries({ queryKey: ["calendar-tasks", unitId] });
+          qc.invalidateQueries({ queryKey: ["reminders", unitId] });
+        }}
       />
     </div>
   );
