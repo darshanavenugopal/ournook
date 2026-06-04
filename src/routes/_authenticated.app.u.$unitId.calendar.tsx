@@ -269,9 +269,7 @@ function CalendarPage() {
       setEditingOcc({ index: it.occurrenceIndex, start: it.occurrenceStart });
       setOpen(true);
     } else {
-      toast(`Task: ${it.resource.title}`, {
-        description: "Edit this task on the Tasks tab.",
-      });
+      setEditingTask(it.resource);
     }
   };
 
