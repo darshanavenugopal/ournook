@@ -68,6 +68,7 @@ function CalendarPage() {
   const [editingOcc, setEditingOcc] = useState<{ index: number; start: Date } | null>(null);
   const [open, setOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ event: EventRow; index: number; start: Date } | null>(null);
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
 
 
   const { data: unit } = useQuery({
