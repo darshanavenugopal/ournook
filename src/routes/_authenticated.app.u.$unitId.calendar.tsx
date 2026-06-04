@@ -19,6 +19,7 @@ import { eventToIcs, eventsToIcs, downloadIcs } from "@/lib/ics";
 import { RecurrenceFields } from "@/components/recurrence-fields";
 import { RecurrenceScopeDialog, type RecurrenceScope } from "@/components/recurrence-scope-dialog";
 import { EMPTY_RECURRENCE, describeRecurrence, expandOccurrences, truncateRule, tailRule, addStep, type Recurrence } from "@/lib/recurrence";
+import { EditTaskDialog, type Task } from "@/components/edit-task-dialog";
 import "react-big-calendar/lib/css/react-big-calendar.css";
 
 
