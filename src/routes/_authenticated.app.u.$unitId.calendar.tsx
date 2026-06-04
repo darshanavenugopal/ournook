@@ -46,13 +46,7 @@ type EventRow = {
   is_template: boolean;
 };
 
-type ReminderRow = {
-  id: string;
-  title: string;
-  notes: string | null;
-  due_at: string | null;
-  completed_at: string | null;
-};
+type ReminderRow = Task;
 
 type CalItem =
   | { kind: "event"; id: string; title: string; start: Date; end: Date; allDay: boolean; resource: EventRow; occurrenceIndex: number; occurrenceStart: Date }
