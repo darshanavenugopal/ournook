@@ -63,7 +63,7 @@ export function EditTaskDialog({
   const [dueTime, setDueTime] = useState("");
   const [recurrence, setRecurrence] = useState<Recurrence>(EMPTY_RECURRENCE);
   const [saving, setSaving] = useState(false);
-  const [scopePending, setScopePending] = useState(false);
+  const [pendingAction, setPendingAction] = useState<"edit" | "delete" | null>(null);
 
   useEffect(() => {
     if (!task) return;
