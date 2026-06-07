@@ -323,6 +323,7 @@ function CalendarPage() {
               selectable
               onSelectSlot={(slot) => setSelectedDay(slot.start as Date)}
               onDrillDown={(d) => setSelectedDay(d)}
+              onShowMore={(_evs, d) => setSelectedDay(d)}
               eventPropGetter={(ev) => {
                 const it = ev as CalItem;
                 if (it.kind === "task") {
@@ -331,6 +332,15 @@ function CalendarPage() {
                 return {};
               }}
               components={{
+                dateCellWrapper: ({ value, children }: { value: Date; children: React.ReactNode }) => (
+                  <div
+                    className="rbc-day-bg"
+                    onClick={() => setSelectedDay(value)}
+                    style={{ cursor: "pointer", flex: 1 }}
+                  >
+                    {children}
+                  </div>
+                ),
                 month: {
                   dateHeader: ({ date: d, label }: { date: Date; label: string }) => {
                     const count = countsByDay.get(format(d, "yyyy-MM-dd")) ?? 0;
@@ -356,22 +366,21 @@ function CalendarPage() {
             />
           </div>
 
-          {selectedDay && (
-            <div className="rounded-lg border border-border bg-card p-4">
-              <div className="mb-2 flex items-center justify-between">
-                <div className="text-sm font-medium">
-                  {format(selectedDay, "EEEE, MMM d, yyyy")}
-                </div>
-                <Button variant="ghost" size="sm" onClick={() => setSelectedDay(null)}>Clear</Button>
-              </div>
+          <Dialog open={!!selectedDay} onOpenChange={(o) => { if (!o) setSelectedDay(null); }}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>
+                  {selectedDay ? format(selectedDay, "EEEE, MMM d, yyyy") : ""}
+                </DialogTitle>
+              </DialogHeader>
               {itemsForSelectedDay.length === 0 ? (
                 <p className="text-sm text-muted-foreground">No events or tasks on this date.</p>
               ) : (
-                <ul className="space-y-1.5">
+                <ul className="space-y-1.5 max-h-[60vh] overflow-y-auto">
                   {itemsForSelectedDay.map((it) => (
                     <li key={`${it.kind}-${it.id}`}>
                       <button
-                        onClick={() => openItem(it)}
+                        onClick={() => { openItem(it); setSelectedDay(null); }}
                         className="w-full text-left rounded-md border border-border bg-background px-3 py-2 hover:border-primary/50 flex items-center gap-2"
                       >
                         {it.kind === "task" ? (
@@ -388,8 +397,8 @@ function CalendarPage() {
                   ))}
                 </ul>
               )}
-            </div>
-          )}
+            </DialogContent>
+          </Dialog>
         </>
       ) : (
         <div className="space-y-2">
