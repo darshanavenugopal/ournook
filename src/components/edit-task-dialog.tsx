@@ -10,6 +10,7 @@ import {
 import { RecurrenceFields } from "@/components/recurrence-fields";
 import { RecurrenceScopeDialog, type RecurrenceScope } from "@/components/recurrence-scope-dialog";
 import { EMPTY_RECURRENCE, type Recurrence } from "@/lib/recurrence";
+import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 export type Task = {
@@ -62,7 +63,7 @@ export function EditTaskDialog({
   const [dueTime, setDueTime] = useState("");
   const [recurrence, setRecurrence] = useState<Recurrence>(EMPTY_RECURRENCE);
   const [saving, setSaving] = useState(false);
-  const [scopePending, setScopePending] = useState(false);
+  const [pendingAction, setPendingAction] = useState<"edit" | "delete" | null>(null);
 
   useEffect(() => {
     if (!task) return;
@@ -140,7 +141,57 @@ export function EditTaskDialog({
       }
       toast.success("Task updated");
       onSaved();
-      setScopePending(false);
+      setPendingAction(null);
+      onClose();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const deleteSingle = async () => {
+    setSaving(true);
+    try {
+      const { error } = await supabase.rpc("soft_delete_reminder", { _id: task.id });
+      if (error) return toast.error(error.message);
+      const deletedId = task.id;
+      const deletedTitle = task.title;
+      onSaved();
+      onClose();
+      toast(`Deleted "${deletedTitle}"`, {
+        action: {
+          label: "Undo",
+          onClick: async () => {
+            const { error: rErr } = await supabase.rpc("restore_reminder", { _id: deletedId });
+            if (rErr) return toast.error(rErr.message);
+            onSaved();
+          },
+        },
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const deleteWithScope = async (scope: RecurrenceScope) => {
+    setSaving(true);
+    try {
+      let err: { message: string } | null = null;
+      if (scope === "this") {
+        ({ error: err } = await supabase.rpc("soft_delete_reminder", { _id: task.id }) as never);
+      } else if (scope === "future") {
+        ({ error: err } = await supabase.rpc("soft_delete_reminders_future", {
+          _series: task.series_id!,
+          _from: task.due_at ?? new Date().toISOString(),
+        }) as never);
+      } else {
+        ({ error: err } = await supabase.rpc("soft_delete_series_reminder", {
+          _series: task.series_id!,
+        }) as never);
+      }
+      if (err) return toast.error(err.message);
+      toast.success("Deleted recurring task");
+      onSaved();
+      setPendingAction(null);
       onClose();
     } finally {
       setSaving(false);
@@ -148,13 +199,18 @@ export function EditTaskDialog({
   };
 
   const onSaveClick = () => {
-    if (task.series_id) setScopePending(true);
+    if (task.series_id) setPendingAction("edit");
     else saveSingle();
+  };
+
+  const onDeleteClick = () => {
+    if (task.series_id) setPendingAction("delete");
+    else deleteSingle();
   };
 
   return (
     <>
-      <Dialog open={!!task && !scopePending} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <Dialog open={!!task && pendingAction === null} onOpenChange={(o) => { if (!o) onClose(); }}>
         <DialogContent>
           <DialogHeader><DialogTitle>Edit task</DialogTitle></DialogHeader>
           <div className="space-y-3">
@@ -172,18 +228,24 @@ export function EditTaskDialog({
             </div>
             <RecurrenceFields value={recurrence} onChange={setRecurrence} />
           </div>
-          <DialogFooter>
-            <Button variant="ghost" onClick={onClose}>Cancel</Button>
-            <Button onClick={onSaveClick} disabled={saving}>{saving ? "Saving…" : "Save"}</Button>
+          <DialogFooter className="sm:justify-between gap-2">
+            <Button variant="destructive" onClick={onDeleteClick} disabled={saving}>
+              <Trash2 className="h-4 w-4" /> Delete
+            </Button>
+            <div className="flex gap-2">
+              <Button variant="ghost" onClick={onClose}>Cancel</Button>
+              <Button onClick={onSaveClick} disabled={saving}>{saving ? "Saving…" : "Save"}</Button>
+            </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>
       <RecurrenceScopeDialog
-        open={scopePending}
-        onOpenChange={(o) => { if (!o) setScopePending(false); }}
-        action="edit"
-        onConfirm={saveWithScope}
+        open={pendingAction !== null}
+        onOpenChange={(o) => { if (!o) setPendingAction(null); }}
+        action={pendingAction ?? "edit"}
+        onConfirm={pendingAction === "delete" ? deleteWithScope : saveWithScope}
       />
     </>
   );
 }
+
