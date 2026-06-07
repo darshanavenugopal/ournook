@@ -1,28 +1,27 @@
-## Problem
+## Goal
 
-On the Calendar's month view, when a date has multiple items:
-- react-big-calendar clips chips and shows its own "+N more" overlay popup, which covers the date cell and intercepts taps.
-- The current "selected day" panel only renders below the calendar after the date header button is hit, which on mobile is often missed because the chips/overlay sit on top.
-- Result: tapping a busy date appears to do nothing, and tasks on that day can't be opened.
+Add a Delete action inside `EditTaskDialog` so a task can be deleted from anywhere the dialog opens — including the Calendar tab (today there's no delete path when reaching a task via the calendar). The Tasks page row-level delete button stays as-is.
 
-## Fix
+## Changes
 
-Route every "open this day" interaction through a single dialog so it works regardless of how many items the day has.
+### `src/components/edit-task-dialog.tsx`
 
-### `src/routes/_authenticated.app.u.$unitId.calendar.tsx`
+1. Add a destructive **Delete** button in the dialog footer (left-aligned, `variant="destructive"`, `Trash2` icon).
+2. Click behavior mirrors the Tasks page:
+   - Non-recurring task → call `supabase.rpc("soft_delete_reminder", { _id: task.id })`, toast with an Undo action that calls `restore_reminder`.
+   - Recurring task (has `series_id`) → open the existing `RecurrenceScopeDialog` with `action="delete"`, then on confirm call:
+     - `this` → `soft_delete_reminder`
+     - `future` → `soft_delete_reminders_future` with `_series` and `_from = task.due_at ?? now`
+     - `all` → `soft_delete_series_reminder`
+3. Reuse the existing `scopePending` / `RecurrenceScopeDialog` plumbing by tracking whether the pending scope is for `edit` or `delete` (new local `pendingAction: "edit" | "delete" | null`). Pass that to `RecurrenceScopeDialog` via its `action` prop.
+4. After a successful delete: `onSaved()` (so parents refresh queries) and `onClose()`.
 
-1. **Day-detail dialog.** Add a `Dialog` (using the existing `@/components/ui/dialog`) that opens whenever `selectedDay` is set. It renders the same list currently shown in the inline "selected day" panel (`itemsForSelectedDay`) — task/event icon, title, time, click to call `openItem(it)`. Closing the dialog clears `selectedDay`.
-   - Keep the existing inline panel removed (replaced by the dialog) so we have one source of truth on mobile and desktop.
+### No other file changes
 
-2. **Make the whole day cell tappable.** Pass `BigCalendar` a `components.month.dateCellWrapper` that wraps the default cell in a div with an `onClick` setting `selectedDay` to that cell's date. This covers the empty area of the cell, not just the small date-header button, so taps on busy days reliably register.
-   - Keep the existing `dateHeader` button (with count badge) — it still calls `setSelectedDay(d)`, now opening the dialog.
-
-3. **Intercept "+N more".** Pass `onShowMore={(_events, d) => setSelectedDay(d)}` to `BigCalendar`. This replaces react-big-calendar's default overlay with our dialog, so "+N more" lists everything (events + tasks) in the same familiar UI and each row opens its editor on click.
-
-4. **Chip click still works.** `onSelectEvent` keeps calling `openItem`, so tapping a visible chip continues to open the event/task edit dialog directly. No change to `EditTaskDialog` / event edit flow.
+- Calendar (`_authenticated.app.u.$unitId.calendar.tsx`) already opens `EditTaskDialog` and already invalidates `calendar-tasks` + `reminders` in `onSaved`, so the calendar view updates automatically after delete.
+- Tasks page (`reminders.tsx`) already invalidates `reminders` in `onSaved`. The per-row delete button stays.
 
 ## Notes
 
-- No DB, schema, query, or routing changes.
-- Pure UI fix in `calendar.tsx`. `EditTaskDialog` and the events edit dialog are reused as-is.
-- The day-detail dialog uses existing semantic tokens (`bg-card`, `border-border`, `text-muted-foreground`, `text-primary`) — no new colors.
+- No DB, schema, RLS, or routing changes — all RPCs already exist (`soft_delete_reminder`, `restore_reminder`, `soft_delete_reminders_future`, `soft_delete_series_reminder`).
+- Uses existing semantic tokens via `Button variant="destructive"`; no new colors.
