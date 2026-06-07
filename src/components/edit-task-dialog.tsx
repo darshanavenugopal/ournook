@@ -10,6 +10,7 @@ import {
 import { RecurrenceFields } from "@/components/recurrence-fields";
 import { RecurrenceScopeDialog, type RecurrenceScope } from "@/components/recurrence-scope-dialog";
 import { EMPTY_RECURRENCE, type Recurrence } from "@/lib/recurrence";
+import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 export type Task = {
