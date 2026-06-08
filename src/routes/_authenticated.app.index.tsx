@@ -316,7 +316,7 @@ function UnitPicker() {
                 >
                   <h3 className="font-medium">{u.name}</h3>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Since {new Date(u.created_at).toLocaleDateString()}
+                    Since {format(new Date(u.created_at), "dd-MMM-yy")}
                   </p>
                 </Link>
                 <Link
