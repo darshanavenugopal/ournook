@@ -374,7 +374,7 @@ function ExpensesPage() {
                       )}
                     </div>
                     <div className="text-sm text-muted-foreground">
-                      Paid by {nameOf(e.paid_by)} · {new Date(e.expense_date).toLocaleDateString()}
+                      Paid by {nameOf(e.paid_by)} · {format(new Date(e.expense_date), "dd-MMM-yy")}
                       {e.status === "settled" && " · settled"}
                     </div>
                     {rec && <div className="mt-0.5 text-xs text-primary">{rec}</div>}
