@@ -370,7 +370,7 @@ function CalendarPage() {
             <DialogContent>
               <DialogHeader>
                 <DialogTitle>
-                  {selectedDay ? format(selectedDay, "EEEE, MMM d, yyyy") : ""}
+                  {selectedDay ? format(selectedDay, "EEE, dd-MMM-yy") : ""}
                 </DialogTitle>
               </DialogHeader>
               {itemsForSelectedDay.length === 0 ? (
