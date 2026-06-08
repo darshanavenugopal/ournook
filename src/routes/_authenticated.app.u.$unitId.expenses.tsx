@@ -567,7 +567,7 @@ function AddExpenseDialog({
                   className={cn("w-full justify-start text-left font-normal", !expenseDate && "text-muted-foreground")}
                 >
                   <CalendarIcon className="mr-2 h-4 w-4" />
-                  {expenseDate ? format(expenseDate, "PPP") : <span>Pick a date</span>}
+                  {expenseDate ? format(expenseDate, "dd-MMM-yy") : <span>Pick a date</span>}
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-auto p-0" align="start">
