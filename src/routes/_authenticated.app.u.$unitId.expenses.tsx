@@ -374,7 +374,7 @@ function ExpensesPage() {
                       )}
                     </div>
                     <div className="text-sm text-muted-foreground">
-                      Paid by {nameOf(e.paid_by)} · {new Date(e.expense_date).toLocaleDateString()}
+                      Paid by {nameOf(e.paid_by)} · {format(new Date(e.expense_date), "dd-MMM-yy")}
                       {e.status === "settled" && " · settled"}
                     </div>
                     {rec && <div className="mt-0.5 text-xs text-primary">{rec}</div>}
@@ -567,7 +567,7 @@ function AddExpenseDialog({
                   className={cn("w-full justify-start text-left font-normal", !expenseDate && "text-muted-foreground")}
                 >
                   <CalendarIcon className="mr-2 h-4 w-4" />
-                  {expenseDate ? format(expenseDate, "PPP") : <span>Pick a date</span>}
+                  {expenseDate ? format(expenseDate, "dd-MMM-yy") : <span>Pick a date</span>}
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-auto p-0" align="start">

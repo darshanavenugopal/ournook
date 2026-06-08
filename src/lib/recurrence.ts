@@ -1,4 +1,5 @@
 // Recurrence helpers shared by expenses / events / reminders.
+import { format } from "date-fns";
 
 export type RecurrenceFreq = "daily" | "weekly" | "monthly" | "yearly";
 
@@ -22,7 +23,7 @@ export function describeRecurrence(r: Recurrence): string | null {
     : (r.interval === 1 ? "year" : "years");
   let s = r.interval === 1 ? `Repeats every ${unit.replace(/s$/, "")}` : `Every ${r.interval} ${unit}`;
   if (r.count) s += ` · ${r.count} times`;
-  else if (r.until) s += ` · until ${new Date(r.until).toLocaleDateString()}`;
+  else if (r.until) s += ` · until ${format(new Date(r.until), "dd-MMM-yy")}`;
   return s;
 }
 

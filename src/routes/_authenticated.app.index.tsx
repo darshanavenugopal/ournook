@@ -17,6 +17,7 @@ import { Plus, Users, LogOut, Mail, UserPlus, ArrowRight, Settings, Ticket, User
 import { TOP_CURRENCIES, REST_CURRENCIES } from "@/lib/currencies";
 import { clearPendingInvite, readPendingInvite, redeemInvite } from "@/lib/invite";
 import { useProfile } from "@/hooks/use-session-user";
+import { format } from "date-fns";
 
 export const Route = createFileRoute("/_authenticated/app/")({
   component: UnitPicker,
@@ -315,7 +316,7 @@ function UnitPicker() {
                 >
                   <h3 className="font-medium">{u.name}</h3>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Since {new Date(u.created_at).toLocaleDateString()}
+                    Since {format(new Date(u.created_at), "dd-MMM-yy")}
                   </p>
                 </Link>
                 <Link

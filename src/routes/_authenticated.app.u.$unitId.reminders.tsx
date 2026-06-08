@@ -16,6 +16,7 @@ import { RecurrenceScopeDialog, type RecurrenceScope } from "@/components/recurr
 import { EMPTY_RECURRENCE, describeRecurrence, type Recurrence } from "@/lib/recurrence";
 import { EditTaskDialog, combineDateTime, type Task } from "@/components/edit-task-dialog";
 import { toast } from "sonner";
+import { format } from "date-fns";
 
 
 export const Route = createFileRoute("/_authenticated/app/u/$unitId/reminders")({
@@ -247,7 +248,7 @@ function TaskRow({
           {rec && <div className="mt-0.5 text-xs text-primary">{rec}</div>}
           {task.due_at && (
             <div className="mt-1 text-xs text-muted-foreground">
-              Due {new Date(task.due_at).toLocaleString()}
+              Due {format(new Date(task.due_at), "dd-MMM-yy, h:mm a")}
             </div>
           )}
         </button>
