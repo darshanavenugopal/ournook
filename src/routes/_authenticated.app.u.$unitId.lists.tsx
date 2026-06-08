@@ -15,7 +15,7 @@ import {
   Collapsible, CollapsibleContent, CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import {
-  Plus, Trash2, ChevronRight, ChevronDown, Pencil, ListChecks, Eye, ShoppingCart, List as ListIcon, CheckSquare, CheckCircle2,
+  Plus, Trash2, X, ChevronRight, ChevronDown, Pencil, ListChecks, Eye, ShoppingCart, List as ListIcon, CheckSquare, CheckCircle2,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -393,9 +393,9 @@ function ListItemRow({
       {item.task_id && (
         <span className="text-[10px] uppercase tracking-wide text-muted-foreground">Task</span>
       )}
-      <Button variant="ghost" size="icon" className="opacity-0 group-hover:opacity-100"
+      <Button variant="ghost" size="icon"
         onClick={() => onRemove(item)}>
-        <Trash2 className="h-3.5 w-3.5" />
+        <X className="h-4 w-4" />
       </Button>
     </div>
   );
@@ -496,10 +496,9 @@ function CompletedListGroup({
               )}
               <Button
                 variant="ghost" size="icon"
-                className="opacity-0 group-hover:opacity-100"
                 onClick={() => onRemove(item)}
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                <X className="h-4 w-4" />
               </Button>
             </div>
           ))}
