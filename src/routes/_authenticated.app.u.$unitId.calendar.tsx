@@ -426,8 +426,8 @@ function CalendarPage() {
                     </div>
                     <div className="text-sm text-muted-foreground">
                       {it.kind === "event"
-                        ? `${new Date(it.resource.starts_at).toLocaleString()} → ${new Date(it.resource.ends_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
-                        : `Due ${new Date(it.resource.due_at as string).toLocaleString()}${it.resource.completed_at ? " · done" : ""}`}
+                        ? `${format(new Date(it.resource.starts_at), "dd-MMM-yy, h:mm a")} → ${format(new Date(it.resource.ends_at), "h:mm a")}`
+                        : `Due ${format(new Date(it.resource.due_at as string), "dd-MMM-yy, h:mm a")}${it.resource.completed_at ? " · done" : ""}`}
                     </div>
                     {it.kind === "event" && it.resource.location_text && (
                       <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
