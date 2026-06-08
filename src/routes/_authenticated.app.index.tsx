@@ -17,6 +17,7 @@ import { Plus, Users, LogOut, Mail, UserPlus, ArrowRight, Settings, Ticket, User
 import { TOP_CURRENCIES, REST_CURRENCIES } from "@/lib/currencies";
 import { clearPendingInvite, readPendingInvite, redeemInvite } from "@/lib/invite";
 import { useProfile } from "@/hooks/use-session-user";
+import { format } from "date-fns";
 
 export const Route = createFileRoute("/_authenticated/app/")({
   component: UnitPicker,
