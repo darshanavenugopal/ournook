@@ -496,10 +496,9 @@ function CompletedListGroup({
               )}
               <Button
                 variant="ghost" size="icon"
-                className="opacity-0 group-hover:opacity-100"
                 onClick={() => onRemove(item)}
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                <X className="h-4 w-4" />
               </Button>
             </div>
           ))}
