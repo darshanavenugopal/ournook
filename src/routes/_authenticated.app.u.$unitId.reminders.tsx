@@ -248,7 +248,7 @@ function TaskRow({
           {rec && <div className="mt-0.5 text-xs text-primary">{rec}</div>}
           {task.due_at && (
             <div className="mt-1 text-xs text-muted-foreground">
-              Due {new Date(task.due_at).toLocaleString()}
+              Due {format(new Date(task.due_at), "dd-MMM-yy, h:mm a")}
             </div>
           )}
         </button>
