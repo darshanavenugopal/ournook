@@ -81,6 +81,7 @@ export function EditTaskDialog({
     const { date, time } = splitLocalDateTime(task.due_at);
     setDueDate(date);
     setDueTime(time);
+    setAssignedTo(task.assigned_to ?? null);
     setRecurrence({
       freq: (task.recurrence_freq as Recurrence["freq"]) ?? null,
       interval: task.recurrence_interval ?? 1,
