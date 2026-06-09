@@ -10,14 +10,18 @@ import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter,
 } from "@/components/ui/dialog";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
 import { Plus, Trash2, CheckSquare, Repeat } from "lucide-react";
 import { RecurrenceFields } from "@/components/recurrence-fields";
 import { RecurrenceScopeDialog, type RecurrenceScope } from "@/components/recurrence-scope-dialog";
 import { EMPTY_RECURRENCE, describeRecurrence, type Recurrence } from "@/lib/recurrence";
-import { EditTaskDialog, combineDateTime, type Task } from "@/components/edit-task-dialog";
+import { EditTaskDialog, combineDateTime, type Task, type UnitMember } from "@/components/edit-task-dialog";
 import { toast } from "sonner";
 import { format } from "date-fns";
 
+const UNASSIGNED = "__unassigned__";
 
 export const Route = createFileRoute("/_authenticated/app/u/$unitId/reminders")({
   component: TasksPage,
@@ -31,6 +35,7 @@ function TasksPage() {
   const [notes, setNotes] = useState("");
   const [dueDate, setDueDate] = useState("");
   const [dueTime, setDueTime] = useState("");
+  const [assignedTo, setAssignedTo] = useState<string | null>(null);
   const [showCompleted, setShowCompleted] = useState(false);
   const [recurrence, setRecurrence] = useState<Recurrence>(EMPTY_RECURRENCE);
   const [adding, setAdding] = useState(false);
@@ -46,6 +51,30 @@ function TasksPage() {
       return data as Task[];
     },
   });
+
+  const { data: members = [] } = useQuery({
+    queryKey: ["members", unitId],
+    queryFn: async () => {
+      const { data: rows, error } = await supabase
+        .from("unit_members").select("user_id").eq("unit_id", unitId);
+      if (error) throw error;
+      const ids = (rows ?? []).map((r) => r.user_id);
+      if (ids.length === 0) return [] as UnitMember[];
+      const { data: profiles, error: pErr } = await supabase
+        .from("profiles").select("id, display_name, email").in("id", ids);
+      if (pErr) throw pErr;
+      const byId = new Map(profiles?.map((p) => [p.id, p]) ?? []);
+      return ids.map((id) => {
+        const p = byId.get(id);
+        return {
+          user_id: id,
+          display_name: p?.display_name ?? p?.email ?? "Unknown",
+        };
+      }) as UnitMember[];
+    },
+  });
+
+  const memberById = new Map(members.map((m) => [m.user_id, m]));
 
   const open_ = tasks.filter((t) => !t.completed_at);
   const done = tasks.filter((t) => !!t.completed_at);
@@ -66,6 +95,7 @@ function TasksPage() {
         unit_id: unitId, title: title.trim(),
         notes: notes.trim() || null,
         due_at, created_by: u.user.id,
+        assigned_to: assignedTo,
         recurrence_freq: recurrence.freq,
         recurrence_interval: recurrence.interval,
         recurrence_count: recurrence.count,
@@ -74,6 +104,7 @@ function TasksPage() {
       });
       if (error) return toast.error(error.message);
       setTitle(""); setNotes(""); setDueDate(""); setDueTime("");
+      setAssignedTo(null);
       setRecurrence(EMPTY_RECURRENCE); setOpen(false);
       qc.invalidateQueries({ queryKey: ["reminders", unitId] });
     } finally {
@@ -90,7 +121,6 @@ function TasksPage() {
       .eq("id", t.id);
     if (error) return toast.error(error.message);
 
-    // Mirror to list item if linked.
     if (t.list_item_id) {
       await supabase.from("list_items").update({ checked: completed }).eq("id", t.list_item_id);
       qc.invalidateQueries({ queryKey: ["list-items"] });
@@ -158,6 +188,21 @@ function TasksPage() {
                   <Input type="time" value={dueTime} onChange={(e) => setDueTime(e.target.value)} disabled={!dueDate} />
                 </div>
               </div>
+              <div className="space-y-1.5">
+                <Label>Assignee (optional)</Label>
+                <Select
+                  value={assignedTo ?? UNASSIGNED}
+                  onValueChange={(v) => setAssignedTo(v === UNASSIGNED ? null : v)}
+                >
+                  <SelectTrigger><SelectValue placeholder="Unassigned" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={UNASSIGNED}>Unassigned</SelectItem>
+                    {members.map((m) => (
+                      <SelectItem key={m.user_id} value={m.user_id}>{m.display_name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
               <p className="text-xs text-muted-foreground">
                 A task with a date becomes a reminder. Without a time we'll default to 8 AM local.
               </p>
@@ -177,7 +222,7 @@ function TasksPage() {
         <>
           <section className="space-y-2">
             <h2 className="text-sm font-medium text-muted-foreground">Open ({open_.length})</h2>
-            {open_.map((t) => <TaskRow key={t.id} task={t} onToggle={toggleComplete} onDelete={remove} onEdit={setEditTarget} />)}
+            {open_.map((t) => <TaskRow key={t.id} task={t} memberById={memberById} onToggle={toggleComplete} onDelete={remove} onEdit={setEditTarget} />)}
             {open_.length === 0 && <p className="text-sm text-muted-foreground">All done. 🎉</p>}
           </section>
 
@@ -189,7 +234,7 @@ function TasksPage() {
               >
                 {showCompleted ? "Hide" : "Show"} completed ({done.length})
               </button>
-              {showCompleted && done.map((t) => <TaskRow key={t.id} task={t} onToggle={toggleComplete} onDelete={remove} onEdit={setEditTarget} />)}
+              {showCompleted && done.map((t) => <TaskRow key={t.id} task={t} memberById={memberById} onToggle={toggleComplete} onDelete={remove} onEdit={setEditTarget} />)}
             </section>
           )}
         </>
@@ -203,6 +248,7 @@ function TasksPage() {
       <EditTaskDialog
         task={editTarget}
         unitId={unitId}
+        members={members}
         onClose={() => setEditTarget(null)}
         onSaved={() => qc.invalidateQueries({ queryKey: ["reminders", unitId] })}
       />
@@ -212,9 +258,10 @@ function TasksPage() {
 
 
 function TaskRow({
-  task, onToggle, onDelete, onEdit,
+  task, memberById, onToggle, onDelete, onEdit,
 }: {
   task: Task;
+  memberById: Map<string, UnitMember>;
   onToggle: (t: Task) => void;
   onDelete: (t: Task) => void;
   onEdit: (t: Task) => void;
@@ -226,6 +273,7 @@ function TaskRow({
     count: task.recurrence_count,
     until: task.recurrence_until,
   });
+  const assignee = task.assigned_to ? memberById.get(task.assigned_to) : null;
   return (
     <div className="flex items-start justify-between rounded-lg border border-border bg-card p-4 group">
       <div className="flex items-start gap-3 flex-1">
@@ -251,6 +299,11 @@ function TaskRow({
               Due {format(new Date(task.due_at), "dd-MMM-yy, h:mm a")}
             </div>
           )}
+          {assignee && (
+            <div className="mt-1 text-xs text-muted-foreground">
+              Assigned to {assignee.display_name}
+            </div>
+          )}
         </button>
       </div>
       <Button size="icon" variant="ghost" onClick={() => onDelete(task)} className="opacity-0 group-hover:opacity-100">
@@ -259,4 +312,3 @@ function TaskRow({
     </div>
   );
 }
-

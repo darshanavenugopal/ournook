@@ -7,10 +7,16 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
 import { RecurrenceFields } from "@/components/recurrence-fields";
 import { RecurrenceScopeDialog, type RecurrenceScope } from "@/components/recurrence-scope-dialog";
 import { EMPTY_RECURRENCE, type Recurrence } from "@/lib/recurrence";
 import { Trash2 } from "lucide-react";
+
+export type UnitMember = { user_id: string; display_name: string };
+const UNASSIGNED = "__unassigned__";
 import { toast } from "sonner";
 
 export type Task = {
@@ -26,6 +32,7 @@ export type Task = {
   recurrence_count: number | null;
   recurrence_until: string | null;
   series_id: string | null;
+  assigned_to: string | null;
 };
 
 /** If user picks date only (no time), default to 8 AM local. */
@@ -50,10 +57,11 @@ export function splitLocalDateTime(iso: string | null): { date: string; time: st
 }
 
 export function EditTaskDialog({
-  task, onClose, onSaved,
+  task, members = [], onClose, onSaved,
 }: {
   task: Task | null;
   unitId?: string;
+  members?: UnitMember[];
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -61,6 +69,7 @@ export function EditTaskDialog({
   const [notes, setNotes] = useState("");
   const [dueDate, setDueDate] = useState("");
   const [dueTime, setDueTime] = useState("");
+  const [assignedTo, setAssignedTo] = useState<string | null>(null);
   const [recurrence, setRecurrence] = useState<Recurrence>(EMPTY_RECURRENCE);
   const [saving, setSaving] = useState(false);
   const [pendingAction, setPendingAction] = useState<"edit" | "delete" | null>(null);
@@ -72,6 +81,7 @@ export function EditTaskDialog({
     const { date, time } = splitLocalDateTime(task.due_at);
     setDueDate(date);
     setDueTime(time);
+    setAssignedTo(task.assigned_to ?? null);
     setRecurrence({
       freq: (task.recurrence_freq as Recurrence["freq"]) ?? null,
       interval: task.recurrence_interval ?? 1,
@@ -86,6 +96,7 @@ export function EditTaskDialog({
     title: title.trim(),
     notes: notes.trim() || null,
     due_at: combineDateTime(dueDate, dueTime),
+    assigned_to: assignedTo,
     recurrence_freq: recurrence.freq,
     recurrence_interval: recurrence.interval,
     recurrence_count: recurrence.count,
@@ -126,6 +137,7 @@ export function EditTaskDialog({
         const patch: Record<string, unknown> = {
           title: title.trim(),
           notes: notes.trim() || null,
+          assigned_to: assignedTo,
           recurrence_freq: recurrence.freq,
           recurrence_interval: recurrence.interval,
           recurrence_count: recurrence.count,
@@ -225,6 +237,21 @@ export function EditTaskDialog({
                 <Label>Time (defaults 08:00)</Label>
                 <Input type="time" value={dueTime} onChange={(e) => setDueTime(e.target.value)} disabled={!dueDate} />
               </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Assignee (optional)</Label>
+              <Select
+                value={assignedTo ?? UNASSIGNED}
+                onValueChange={(v) => setAssignedTo(v === UNASSIGNED ? null : v)}
+              >
+                <SelectTrigger><SelectValue placeholder="Unassigned" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={UNASSIGNED}>Unassigned</SelectItem>
+                  {members.map((m) => (
+                    <SelectItem key={m.user_id} value={m.user_id}>{m.display_name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <RecurrenceFields value={recurrence} onChange={setRecurrence} />
           </div>
