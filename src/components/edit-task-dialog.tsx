@@ -7,10 +7,16 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
 import { RecurrenceFields } from "@/components/recurrence-fields";
 import { RecurrenceScopeDialog, type RecurrenceScope } from "@/components/recurrence-scope-dialog";
 import { EMPTY_RECURRENCE, type Recurrence } from "@/lib/recurrence";
 import { Trash2 } from "lucide-react";
+
+export type UnitMember = { user_id: string; display_name: string };
+const UNASSIGNED = "__unassigned__";
 import { toast } from "sonner";
 
 export type Task = {
