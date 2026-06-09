@@ -238,6 +238,21 @@ export function EditTaskDialog({
                 <Input type="time" value={dueTime} onChange={(e) => setDueTime(e.target.value)} disabled={!dueDate} />
               </div>
             </div>
+            <div className="space-y-1.5">
+              <Label>Assignee (optional)</Label>
+              <Select
+                value={assignedTo ?? UNASSIGNED}
+                onValueChange={(v) => setAssignedTo(v === UNASSIGNED ? null : v)}
+              >
+                <SelectTrigger><SelectValue placeholder="Unassigned" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={UNASSIGNED}>Unassigned</SelectItem>
+                  {members.map((m) => (
+                    <SelectItem key={m.user_id} value={m.user_id}>{m.display_name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
             <RecurrenceFields value={recurrence} onChange={setRecurrence} />
           </div>
           <DialogFooter className="sm:justify-between gap-2">
