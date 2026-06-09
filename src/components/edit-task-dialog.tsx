@@ -57,10 +57,11 @@ export function splitLocalDateTime(iso: string | null): { date: string; time: st
 }
 
 export function EditTaskDialog({
-  task, onClose, onSaved,
+  task, members = [], onClose, onSaved,
 }: {
   task: Task | null;
   unitId?: string;
+  members?: UnitMember[];
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -68,6 +69,7 @@ export function EditTaskDialog({
   const [notes, setNotes] = useState("");
   const [dueDate, setDueDate] = useState("");
   const [dueTime, setDueTime] = useState("");
+  const [assignedTo, setAssignedTo] = useState<string | null>(null);
   const [recurrence, setRecurrence] = useState<Recurrence>(EMPTY_RECURRENCE);
   const [saving, setSaving] = useState(false);
   const [pendingAction, setPendingAction] = useState<"edit" | "delete" | null>(null);
