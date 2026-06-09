@@ -32,6 +32,7 @@ export type Task = {
   recurrence_count: number | null;
   recurrence_until: string | null;
   series_id: string | null;
+  assigned_to: string | null;
 };
 
 /** If user picks date only (no time), default to 8 AM local. */
