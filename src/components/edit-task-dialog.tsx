@@ -96,6 +96,7 @@ export function EditTaskDialog({
     title: title.trim(),
     notes: notes.trim() || null,
     due_at: combineDateTime(dueDate, dueTime),
+    assigned_to: assignedTo,
     recurrence_freq: recurrence.freq,
     recurrence_interval: recurrence.interval,
     recurrence_count: recurrence.count,
