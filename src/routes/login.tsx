@@ -47,7 +47,7 @@ function LoginPage() {
     if (search.ref) stashPendingInvite(search.ref);
   }, [search.ref]);
 
-  const redirectTarget = search.redirect ?? "/app";
+  const redirectTarget = safeRedirect(search.redirect);
   const hasInvite = !!search.ref || (typeof window !== "undefined" && !!localStorage.getItem(PENDING_INVITE_KEY));
 
   const signIn = async (e: React.FormEvent) => {
