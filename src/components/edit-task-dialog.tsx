@@ -137,6 +137,7 @@ export function EditTaskDialog({
         const patch: Record<string, unknown> = {
           title: title.trim(),
           notes: notes.trim() || null,
+          assigned_to: assignedTo,
           recurrence_freq: recurrence.freq,
           recurrence_interval: recurrence.interval,
           recurrence_count: recurrence.count,
