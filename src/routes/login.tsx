@@ -11,6 +11,9 @@ import { toast } from "sonner";
 
 type LoginSearch = { redirect?: string; ref?: string };
 
+const safeRedirect = (r?: string) =>
+  r && r.startsWith("/") && !r.startsWith("//") ? r : "/app";
+
 export const Route = createFileRoute("/login")({
   validateSearch: (search: Record<string, unknown>): LoginSearch => ({
     redirect: typeof search.redirect === "string" ? search.redirect : undefined,
@@ -24,7 +27,7 @@ export const Route = createFileRoute("/login")({
     }
     const { data } = await supabase.auth.getSession();
     if (data.session) {
-      throw redirect({ to: s.redirect ?? "/app" });
+      throw redirect({ to: safeRedirect(s.redirect) });
     }
   },
   component: LoginPage,
