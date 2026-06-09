@@ -347,6 +347,7 @@ export type Database = {
       }
       reminders: {
         Row: {
+          assigned_to: string | null
           completed_at: string | null
           created_at: string
           created_by: string
@@ -366,6 +367,7 @@ export type Database = {
           unit_id: string
         }
         Insert: {
+          assigned_to?: string | null
           completed_at?: string | null
           created_at?: string
           created_by: string
@@ -385,6 +387,7 @@ export type Database = {
           unit_id: string
         }
         Update: {
+          assigned_to?: string | null
           completed_at?: string | null
           created_at?: string
           created_by?: string
