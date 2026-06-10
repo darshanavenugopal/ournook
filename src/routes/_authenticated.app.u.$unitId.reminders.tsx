@@ -22,6 +22,9 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 
 const UNASSIGNED = "__unassigned__";
+const FILTER_ALL = "__all__";
+const FILTER_ME = "__me__";
+const FILTER_UNASSIGNED = "__unassigned__";
 
 export const Route = createFileRoute("/_authenticated/app/u/$unitId/reminders")({
   component: TasksPage,
