@@ -22,6 +22,9 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 
 const UNASSIGNED = "__unassigned__";
+const FILTER_ALL = "__all__";
+const FILTER_ME = "__me__";
+const FILTER_UNASSIGNED = "__unassigned__";
 
 export const Route = createFileRoute("/_authenticated/app/u/$unitId/reminders")({
   component: TasksPage,
@@ -39,6 +42,15 @@ function TasksPage() {
   const [showCompleted, setShowCompleted] = useState(false);
   const [recurrence, setRecurrence] = useState<Recurrence>(EMPTY_RECURRENCE);
   const [adding, setAdding] = useState(false);
+  const [assigneeFilter, setAssigneeFilter] = useState<string>(FILTER_ALL);
+
+  const { data: currentUserId } = useQuery({
+    queryKey: ["currentUserId"],
+    queryFn: async () => {
+      const { data } = await supabase.auth.getUser();
+      return data.user?.id ?? null;
+    },
+  });
 
   const { data: tasks = [] } = useQuery({
     queryKey: ["reminders", unitId],
@@ -76,8 +88,15 @@ function TasksPage() {
 
   const memberById = new Map(members.map((m) => [m.user_id, m]));
 
-  const open_ = tasks.filter((t) => !t.completed_at);
-  const done = tasks.filter((t) => !!t.completed_at);
+  const filteredTasks = tasks.filter((t) => {
+    if (assigneeFilter === FILTER_ALL) return true;
+    if (assigneeFilter === FILTER_UNASSIGNED) return !t.assigned_to;
+    if (assigneeFilter === FILTER_ME) return t.assigned_to === currentUserId;
+    return t.assigned_to === assigneeFilter;
+  });
+
+  const open_ = filteredTasks.filter((t) => !t.completed_at);
+  const done = filteredTasks.filter((t) => !!t.completed_at);
 
   const add = async () => {
     if (adding) return;
@@ -170,7 +189,24 @@ function TasksPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-end">
+      <div className="flex items-center justify-between gap-3">
+        <div className="space-y-1.5">
+          <Select value={assigneeFilter} onValueChange={setAssigneeFilter}>
+            <SelectTrigger className="w-[180px]">
+              <SelectValue placeholder="Filter by assignee" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={FILTER_ALL}>All assignees</SelectItem>
+              <SelectItem value={FILTER_ME}>Me</SelectItem>
+              <SelectItem value={FILTER_UNASSIGNED}>Unassigned</SelectItem>
+              {members
+                .filter((m) => m.user_id !== currentUserId)
+                .map((m) => (
+                  <SelectItem key={m.user_id} value={m.user_id}>{m.display_name}</SelectItem>
+                ))}
+            </SelectContent>
+          </Select>
+        </div>
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild><Button><Plus className="h-4 w-4" /> Add task</Button></DialogTrigger>
           <DialogContent>
@@ -216,7 +252,9 @@ function TasksPage() {
       {open_.length === 0 && done.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border p-12 text-center">
           <CheckSquare className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
-          <p className="text-muted-foreground">No tasks yet.</p>
+          <p className="text-muted-foreground">
+            {assigneeFilter === FILTER_ALL ? "No tasks yet." : "No tasks match this filter."}
+          </p>
         </div>
       ) : (
         <>
