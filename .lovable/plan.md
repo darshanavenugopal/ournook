@@ -1,28 +1,26 @@
-## Add task assignment to nook members
+## Problem
+The `assigned_to` column on `reminders` currently accepts any `auth.users` id (or null). The UI already restricts the dropdown to unit members, but the database does not enforce this, so a crafted API call could assign a task to a user outside the unit.
 
-### Schema (migration)
-- Add `assigned_to uuid NULL REFERENCES auth.users(id) ON DELETE SET NULL` to `public.reminders`.
-- Extend `public.update_reminders_future(_series, _from, _patch, _all)` to also apply `assigned_to` from `_patch` (treat key presence → set, nullable).
-- Propagate `assigned_to` in `public.create_next_reminder_occurrence()` so future occurrences inherit the assignee.
+## Solution
 
-### Data access
-- Reuse existing membership query pattern (members page already fetches `unit_members` joined with `profiles`). Add a lightweight query in the reminders page + edit dialog: select `unit_members(user_id, profiles(display_name, email))` for the current `unit_id`. Pass `members` into `EditTaskDialog`.
+### Database — enforce at the row level
+Create a `BEFORE INSERT OR UPDATE` trigger on `public.reminders` that rejects any row where `assigned_to` is non-null and the referenced user is **not** a member of that row's `unit_id`.
 
-### UI: Add Task dialog (`reminders.tsx`)
-- Add an "Assignee" `Select` (Unassigned / each member by display name). State: `assignedTo: string | null`.
-- Include `assigned_to: assignedTo` in the insert payload.
+```text
+validate_reminder_assignee()
+  IF NEW.assigned_to IS NOT NULL AND
+     NOT EXISTS (SELECT 1 FROM unit_members WHERE unit_id = NEW.unit_id AND user_id = NEW.assigned_to)
+  THEN RAISE EXCEPTION ...
+```
 
-### UI: Edit Task dialog (`edit-task-dialog.tsx`)
-- Accept `members` prop. Add Assignee `Select` populated from members. Initialize from `task.assigned_to`.
-- Include `assigned_to` in `buildPatch()` for single edits.
-- In `saveWithScope` "future/all" branch, include `assigned_to` in the RPC `_patch` jsonb.
+This covers:
+- Direct `INSERT` / `UPDATE` via the JS client
+- Recurring series updates via `update_reminders_future` (it uses `UPDATE` on the table, so the trigger fires)
+- Future-occurrence creation via `create_next_reminder_occurrence` (the new row inherits the already-validated parent value)
 
-### UI: Task row display
-- Under the title (next to the due-date line), render text `Assigned to <display name>` when `assigned_to` is set. Resolve name from the members list passed in.
+### Client — no changes required
+The add-task and edit-task dialogs already populate the Assignee `Select` from the unit members query, so the UI is already correctly scoped.
 
-### Types
-- Extend the local `Task` type in `edit-task-dialog.tsx` with `assigned_to: string | null`.
-- Regenerated `types.ts` will reflect the new column after the migration runs.
-
-### Out of scope
-- No notifications, no filtering by assignee, no permissions changes (any unit member can assign to any member, consistent with existing RLS).
+## Scope
+- New migration: trigger + function.
+- No TypeScript file changes needed.
