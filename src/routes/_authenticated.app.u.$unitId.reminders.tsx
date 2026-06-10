@@ -189,7 +189,24 @@ function TasksPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-end">
+      <div className="flex items-center justify-between gap-3">
+        <div className="space-y-1.5">
+          <Select value={assigneeFilter} onValueChange={setAssigneeFilter}>
+            <SelectTrigger className="w-[180px]">
+              <SelectValue placeholder="Filter by assignee" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={FILTER_ALL}>All assignees</SelectItem>
+              <SelectItem value={FILTER_ME}>Me</SelectItem>
+              <SelectItem value={FILTER_UNASSIGNED}>Unassigned</SelectItem>
+              {members
+                .filter((m) => m.user_id !== currentUserId)
+                .map((m) => (
+                  <SelectItem key={m.user_id} value={m.user_id}>{m.display_name}</SelectItem>
+                ))}
+            </SelectContent>
+          </Select>
+        </div>
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild><Button><Plus className="h-4 w-4" /> Add task</Button></DialogTrigger>
           <DialogContent>
