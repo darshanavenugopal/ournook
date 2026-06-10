@@ -252,7 +252,9 @@ function TasksPage() {
       {open_.length === 0 && done.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border p-12 text-center">
           <CheckSquare className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
-          <p className="text-muted-foreground">No tasks yet.</p>
+          <p className="text-muted-foreground">
+            {assigneeFilter === FILTER_ALL ? "No tasks yet." : "No tasks match this filter."}
+          </p>
         </div>
       ) : (
         <>
