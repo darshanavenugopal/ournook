@@ -42,6 +42,15 @@ function TasksPage() {
   const [showCompleted, setShowCompleted] = useState(false);
   const [recurrence, setRecurrence] = useState<Recurrence>(EMPTY_RECURRENCE);
   const [adding, setAdding] = useState(false);
+  const [assigneeFilter, setAssigneeFilter] = useState<string>(FILTER_ALL);
+
+  const { data: currentUserId } = useQuery({
+    queryKey: ["currentUserId"],
+    queryFn: async () => {
+      const { data } = await supabase.auth.getUser();
+      return data.user?.id ?? null;
+    },
+  });
 
   const { data: tasks = [] } = useQuery({
     queryKey: ["reminders", unitId],
