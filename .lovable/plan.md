@@ -1,26 +1,20 @@
-## Problem
-The `assigned_to` column on `reminders` currently accepts any `auth.users` id (or null). The UI already restricts the dropdown to unit members, but the database does not enforce this, so a crafted API call could assign a task to a user outside the unit.
+## Add assignee filter to Tasks page
 
-## Solution
+Add a filter control at the top of the Tasks page (`src/routes/_authenticated.app.u.$unitId.reminders.tsx`) so users can narrow the task list by assignee.
 
-### Database — enforce at the row level
-Create a `BEFORE INSERT OR UPDATE` trigger on `public.reminders` that rejects any row where `assigned_to` is non-null and the referenced user is **not** a member of that row's `unit_id`.
+### UI
+- Place a `Select` next to the existing "Add task" button, labeled by its current value.
+- Options:
+  - **All** (default)
+  - **Me** (current user)
+  - **Unassigned**
+  - One option per unit member (excluding self, since "Me" covers it), showing each member's display name.
 
-```text
-validate_reminder_assignee()
-  IF NEW.assigned_to IS NOT NULL AND
-     NOT EXISTS (SELECT 1 FROM unit_members WHERE unit_id = NEW.unit_id AND user_id = NEW.assigned_to)
-  THEN RAISE EXCEPTION ...
-```
+### Behavior
+- Filtering is client-side over the already-fetched `tasks` array, applied before splitting into Open / Completed sections. The Open/Completed counts reflect the filtered set.
+- Selection lives in local component state only (not in the URL) for this iteration.
+- Empty state ("No tasks yet.") is replaced with a filter-aware message ("No tasks match this filter.") when the filter hides all rows but tasks exist.
 
-This covers:
-- Direct `INSERT` / `UPDATE` via the JS client
-- Recurring series updates via `update_reminders_future` (it uses `UPDATE` on the table, so the trigger fires)
-- Future-occurrence creation via `create_next_reminder_occurrence` (the new row inherits the already-validated parent value)
-
-### Client — no changes required
-The add-task and edit-task dialogs already populate the Assignee `Select` from the unit members query, so the UI is already correctly scoped.
-
-## Scope
-- New migration: trigger + function.
-- No TypeScript file changes needed.
+### Out of scope
+- No changes to the add/edit dialog, database, or RLS — assignee dropdown filtering inside the dialog is already correct.
+- No URL/search-param persistence (can be added later if desired).
