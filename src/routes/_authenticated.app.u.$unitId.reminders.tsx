@@ -88,8 +88,15 @@ function TasksPage() {
 
   const memberById = new Map(members.map((m) => [m.user_id, m]));
 
-  const open_ = tasks.filter((t) => !t.completed_at);
-  const done = tasks.filter((t) => !!t.completed_at);
+  const filteredTasks = tasks.filter((t) => {
+    if (assigneeFilter === FILTER_ALL) return true;
+    if (assigneeFilter === FILTER_UNASSIGNED) return !t.assigned_to;
+    if (assigneeFilter === FILTER_ME) return t.assigned_to === currentUserId;
+    return t.assigned_to === assigneeFilter;
+  });
+
+  const open_ = filteredTasks.filter((t) => !t.completed_at);
+  const done = filteredTasks.filter((t) => !!t.completed_at);
 
   const add = async () => {
     if (adding) return;
