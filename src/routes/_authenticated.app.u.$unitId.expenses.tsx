@@ -22,6 +22,7 @@ import { EMPTY_RECURRENCE, describeRecurrence, type Recurrence } from "@/lib/rec
 import { ExportExpensesDialog } from "@/components/export-expenses-dialog";
 import { EditExpenseDialog } from "@/components/edit-expense-dialog";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Checkbox } from "@/components/ui/checkbox";
 
 
 import { toast } from "sonner";
