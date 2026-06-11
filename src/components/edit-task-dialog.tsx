@@ -256,13 +256,13 @@ export function EditTaskDialog({
             <RecurrenceFields value={recurrence} onChange={setRecurrence} />
           </div>
           <DialogFooter className="sm:justify-between gap-2">
-            <Button variant="destructive" onClick={onDeleteClick} disabled={saving}>
-              <Trash2 className="h-4 w-4" /> Delete
-            </Button>
             <div className="flex gap-2">
               <Button variant="ghost" onClick={onClose}>Cancel</Button>
-              <Button onClick={onSaveClick} disabled={saving}>{saving ? "Saving…" : "Save"}</Button>
+              <Button variant="secondary" onClick={onDeleteClick} disabled={saving}>
+                <Trash2 className="h-4 w-4" /> Delete
+              </Button>
             </div>
+            <Button onClick={onSaveClick} disabled={saving}>{saving ? "Saving…" : "Save"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
