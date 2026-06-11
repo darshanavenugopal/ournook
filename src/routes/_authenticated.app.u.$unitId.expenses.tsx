@@ -141,7 +141,7 @@ function ExpensesPage() {
       }
     }
     return out;
-  }, [expenses, members, categoryFilter]);
+  }, [expenses, members, categoryFilters]);
 
   const currencies = Object.keys(balancesByCurrency);
 
@@ -162,7 +162,7 @@ function ExpensesPage() {
       out[cur].byPayer[e.paid_by] = (out[cur].byPayer[e.paid_by] ?? 0) + amt;
     }
     return out;
-  }, [expenses, members, categoryFilter]);
+  }, [expenses, members, categoryFilters]);
 
   const totalsCurrencies = Object.keys(totalsByCurrency);
 
@@ -180,7 +180,7 @@ function ExpensesPage() {
 
   const visibleExpenses = useMemo(
     () => expenses.filter((e) => !e.is_template && matchesCategory(e.category)),
-    [expenses, categoryFilter],
+    [expenses, categoryFilters],
   );
   const totalPages = Math.max(1, Math.ceil(visibleExpenses.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
