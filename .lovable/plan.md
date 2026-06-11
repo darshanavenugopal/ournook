@@ -1,20 +1,8 @@
-## Add assignee filter to Tasks page
+## Plan: Edit Task dialog footer
 
-Add a filter control at the top of the Tasks page (`src/routes/_authenticated.app.u.$unitId.reminders.tsx`) so users can narrow the task list by assignee.
+In `src/components/edit-task-dialog.tsx`, update the `DialogFooter`:
 
-### UI
-- Place a `Select` next to the existing "Add task" button, labeled by its current value.
-- Options:
-  - **All** (default)
-  - **Me** (current user)
-  - **Unassigned**
-  - One option per unit member (excluding self, since "Me" covers it), showing each member's display name.
+- Left group: `[Cancel] [Delete]` (Cancel keeps `variant="ghost"`, Delete switches from `variant="destructive"` to `variant="secondary"` for modal gray; trash icon kept).
+- Right side: `[Save]` alone, right-aligned via the existing `sm:justify-between`.
 
-### Behavior
-- Filtering is client-side over the already-fetched `tasks` array, applied before splitting into Open / Completed sections. The Open/Completed counts reflect the filtered set.
-- Selection lives in local component state only (not in the URL) for this iteration.
-- Empty state ("No tasks yet.") is replaced with a filter-aware message ("No tasks match this filter.") when the filter hides all rows but tasks exist.
-
-### Out of scope
-- No changes to the add/edit dialog, database, or RLS — assignee dropdown filtering inside the dialog is already correct.
-- No URL/search-param persistence (can be added later if desired).
+No handler, state, or behavior changes.
