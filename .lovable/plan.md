@@ -1,8 +1,18 @@
-## Plan: Edit Task dialog footer
+## Plan: Multi-select category filter for Expenses
 
-In `src/components/edit-task-dialog.tsx`, update the `DialogFooter`:
+In `src/routes/_authenticated.app.u.$unitId.expenses.tsx`:
 
-- Left group: `[Cancel] [Delete]` (Cancel keeps `variant="ghost"`, Delete switches from `variant="destructive"` to `variant="secondary"` for modal gray; trash icon kept).
-- Right side: `[Save]` alone, right-aligned via the existing `sm:justify-between`.
+- Replace `categoryFilter: string` state with `categoryFilters: string[]` (each entry is a category name, or the `UNASSIGNED` sentinel). Empty array = "All categories".
+- Replace the `<Select>` trigger with a `Popover` containing a checkbox list:
+  - "All categories" row (toggles clear-all)
+  - One checkbox per option in `categoryOptions`
+  - "Unassigned" checkbox at the bottom
+  - Trigger button shows: "All categories" when empty, the single name when one selected, or "N categories" when multiple.
+- Update `matchesCategory(cat)`:
+  - If `categoryFilters.length === 0` → true
+  - If `cat == null` → return `categoryFilters.includes(UNASSIGNED)`
+  - Else → `categoryFilters.includes(cat)`
+- Update the summary header subtitle (line 228–230) to show the joined names, or "N selected" if more than 2.
+- Update the `useEffect` and `useMemo` dependency arrays from `categoryFilter` to `categoryFilters`.
 
-No handler, state, or behavior changes.
+No DB/schema changes. No changes to the Add/Edit expense dialogs — only the list filter.
