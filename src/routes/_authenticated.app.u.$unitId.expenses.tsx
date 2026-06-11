@@ -231,8 +231,12 @@ function ExpensesPage() {
         <div className="mb-3 flex items-center justify-between gap-2">
           <h2 className="text-sm font-medium text-muted-foreground">
             {summaryView === "balances" ? "Balances (open)" : "Totals spent"}
-            {categoryFilter !== "__all__" && (
-              <span className="ml-1">· {categoryFilter === UNASSIGNED ? "Unassigned" : categoryFilter}</span>
+            {categoryFilters.length > 0 && (
+              <span className="ml-1">· {
+                categoryFilters.length > 2
+                  ? `${categoryFilters.length} selected`
+                  : categoryFilters.map((c) => c === UNASSIGNED ? "Unassigned" : c).join(", ")
+              }</span>
             )}
             {summaryView === "balances" && currencies.length > 1 && (
               <span className="ml-1">· {currencies.length} currencies</span>
@@ -241,19 +245,49 @@ function ExpensesPage() {
               <span className="ml-1">· {totalsCurrencies.length} currencies</span>
             )}
           </h2>
-          <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-            <SelectTrigger className="h-8 w-[160px] text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__all__">All categories</SelectItem>
-              <SelectSeparator />
-              {categoryOptions.map((c) => (
-                <SelectItem key={c} value={c}>{c}</SelectItem>
-              ))}
-              <SelectItem value={UNASSIGNED}>Unassigned</SelectItem>
-            </SelectContent>
-          </Select>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="outline" size="sm" className="h-8 w-[160px] justify-between text-xs font-normal">
+                <span className="truncate">
+                  {categoryFilters.length === 0
+                    ? "All categories"
+                    : categoryFilters.length === 1
+                      ? (categoryFilters[0] === UNASSIGNED ? "Unassigned" : categoryFilters[0])
+                      : `${categoryFilters.length} categories`}
+                </span>
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-56 p-2" align="end">
+              <button
+                type="button"
+                className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent"
+                onClick={() => setCategoryFilters([])}
+              >
+                <span className={cn("text-xs", categoryFilters.length === 0 ? "text-foreground" : "text-muted-foreground")}>
+                  All categories
+                </span>
+              </button>
+              <div className="my-1 h-px bg-border" />
+              <div className="max-h-64 overflow-y-auto">
+                {categoryOptions.map((c) => (
+                  <label key={c} className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent">
+                    <Checkbox
+                      checked={categoryFilters.includes(c)}
+                      onCheckedChange={() => toggleCategoryFilter(c)}
+                    />
+                    <span className="truncate">{c}</span>
+                  </label>
+                ))}
+                <label className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent">
+                  <Checkbox
+                    checked={categoryFilters.includes(UNASSIGNED)}
+                    onCheckedChange={() => toggleCategoryFilter(UNASSIGNED)}
+                  />
+                  <span>Unassigned</span>
+                </label>
+              </div>
+            </PopoverContent>
+          </Popover>
         </div>
         <Tabs value={summaryView} onValueChange={(v) => setSummaryView(v as "balances" | "totals")} className="mb-3">
           <TabsList className="h-8">
