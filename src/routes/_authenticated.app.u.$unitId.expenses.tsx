@@ -106,16 +106,22 @@ function ExpensesPage() {
   const [scopeTarget, setScopeTarget] = useState<Expense | null>(null);
   const [editTarget, setEditTarget] = useState<Expense | null>(null);
   const [page, setPage] = useState(1);
-  const [categoryFilter, setCategoryFilter] = useState<string>("__all__");
+  const [categoryFilters, setCategoryFilters] = useState<string[]>([]);
   const [summaryView, setSummaryView] = useState<"balances" | "totals">("balances");
   const PAGE_SIZE = 20;
 
-  useEffect(() => { setPage(1); }, [categoryFilter]);
+  useEffect(() => { setPage(1); }, [categoryFilters]);
 
   const matchesCategory = (cat: string | null) => {
-    if (categoryFilter === "__all__") return true;
-    if (categoryFilter === UNASSIGNED) return cat == null;
-    return cat === categoryFilter;
+    if (categoryFilters.length === 0) return true;
+    if (cat == null) return categoryFilters.includes(UNASSIGNED);
+    return categoryFilters.includes(cat);
+  };
+
+  const toggleCategoryFilter = (val: string) => {
+    setCategoryFilters((prev) =>
+      prev.includes(val) ? prev.filter((x) => x !== val) : [...prev, val],
+    );
   };
 
   // Per-currency balances: { CURRENCY: { user_id: amount } }
