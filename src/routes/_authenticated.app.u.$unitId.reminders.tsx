@@ -43,7 +43,7 @@ function TasksPage() {
   const [showCompleted, setShowCompleted] = useState(false);
   const [recurrence, setRecurrence] = useState<Recurrence>(EMPTY_RECURRENCE);
   const [adding, setAdding] = useState(false);
-  const [assigneeFilter, setAssigneeFilter] = useState<string>(FILTER_ALL);
+  const [assigneeFilters, setAssigneeFilters] = useState<string[]>([]);
 
   const { data: currentUserId } = useQuery({
     queryKey: ["currentUserId"],
@@ -89,11 +89,16 @@ function TasksPage() {
 
   const memberById = new Map(members.map((m) => [m.user_id, m]));
 
+  const toggleAssigneeFilter = (value: string) => {
+    setAssigneeFilters((prev) =>
+      prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value]
+    );
+  };
+
   const filteredTasks = tasks.filter((t) => {
-    if (assigneeFilter === FILTER_ALL) return true;
-    if (assigneeFilter === FILTER_UNASSIGNED) return !t.assigned_to;
-    if (assigneeFilter === FILTER_ME) return t.assigned_to === currentUserId;
-    return t.assigned_to === assigneeFilter;
+    if (assigneeFilters.length === 0) return true;
+    const key = t.assigned_to ?? UNASSIGNED;
+    return assigneeFilters.includes(key);
   });
 
   const open_ = filteredTasks.filter((t) => !t.completed_at);
