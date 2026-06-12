@@ -287,6 +287,27 @@ function ExpensesPage() {
                   <span>Unassigned</span>
                 </label>
               </div>
+              <div className="my-1 h-px bg-border" />
+              <div className="flex gap-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 flex-1 text-xs"
+                  onClick={() => setCategoryFilters([...categoryOptions, UNASSIGNED])}
+                >
+                  Select all
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 flex-1 text-xs"
+                  onClick={() => setCategoryFilters([])}
+                >
+                  Clear
+                </Button>
+              </div>
             </PopoverContent>
           </Popover>
         </div>
