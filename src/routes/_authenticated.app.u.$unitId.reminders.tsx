@@ -197,21 +197,89 @@ function TasksPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-3">
         <div className="space-y-1.5">
-          <Select value={assigneeFilter} onValueChange={setAssigneeFilter}>
-            <SelectTrigger className="w-[180px]">
-              <SelectValue placeholder="Filter by assignee" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={FILTER_ALL}>All assignees</SelectItem>
-              <SelectItem value={FILTER_ME}>Me</SelectItem>
-              <SelectItem value={FILTER_UNASSIGNED}>Unassigned</SelectItem>
-              {members
-                .filter((m) => m.user_id !== currentUserId)
-                .map((m) => (
-                  <SelectItem key={m.user_id} value={m.user_id}>{m.display_name}</SelectItem>
-                ))}
-            </SelectContent>
-          </Select>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="outline" size="sm" className="h-9 w-[180px] justify-between text-sm font-normal">
+                <span className="truncate">
+                  {(() => {
+                    if (assigneeFilters.length === 0) return "All assignees";
+                    if (assigneeFilters.length === 1) {
+                      const v = assigneeFilters[0];
+                      if (v === UNASSIGNED) return "Unassigned";
+                      if (v === currentUserId) return "Me";
+                      return memberById.get(v)?.display_name ?? "1 assignee";
+                    }
+                    return `${assigneeFilters.length} assignees`;
+                  })()}
+                </span>
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-56 p-2" align="start">
+              <button
+                type="button"
+                className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent"
+                onClick={() => setAssigneeFilters([])}
+              >
+                <span className={cn("text-xs", assigneeFilters.length === 0 ? "text-foreground" : "text-muted-foreground")}>
+                  All assignees
+                </span>
+              </button>
+              <div className="my-1 h-px bg-border" />
+              <div className="max-h-64 overflow-y-auto">
+                {currentUserId && (
+                  <label className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent">
+                    <Checkbox
+                      checked={assigneeFilters.includes(currentUserId)}
+                      onCheckedChange={() => toggleAssigneeFilter(currentUserId)}
+                    />
+                    <span>Me</span>
+                  </label>
+                )}
+                {members
+                  .filter((m) => m.user_id !== currentUserId)
+                  .map((m) => (
+                    <label key={m.user_id} className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent">
+                      <Checkbox
+                        checked={assigneeFilters.includes(m.user_id)}
+                        onCheckedChange={() => toggleAssigneeFilter(m.user_id)}
+                      />
+                      <span className="truncate">{m.display_name}</span>
+                    </label>
+                  ))}
+                <label className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent">
+                  <Checkbox
+                    checked={assigneeFilters.includes(UNASSIGNED)}
+                    onCheckedChange={() => toggleAssigneeFilter(UNASSIGNED)}
+                  />
+                  <span>Unassigned</span>
+                </label>
+              </div>
+              <div className="my-1 h-px bg-border" />
+              <div className="flex gap-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 flex-1 text-xs"
+                  onClick={() => {
+                    const all = members.map((m) => m.user_id);
+                    setAssigneeFilters([...all, UNASSIGNED]);
+                  }}
+                >
+                  Select all
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 flex-1 text-xs"
+                  onClick={() => setAssigneeFilters([])}
+                >
+                  Clear
+                </Button>
+              </div>
+            </PopoverContent>
+          </Popover>
         </div>
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild><Button><Plus className="h-4 w-4" /> Add task</Button></DialogTrigger>
@@ -259,7 +327,7 @@ function TasksPage() {
         <div className="rounded-lg border border-dashed border-border p-12 text-center">
           <CheckSquare className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
           <p className="text-muted-foreground">
-            {assigneeFilter === FILTER_ALL ? "No tasks yet." : "No tasks match this filter."}
+            {assigneeFilters.length === 0 ? "No tasks yet." : "No tasks match this filter."}
           </p>
         </div>
       ) : (
