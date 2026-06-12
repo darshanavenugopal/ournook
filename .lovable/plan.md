@@ -1,11 +1,5 @@
-## Plan: Add Select All / Clear to Category Filter
+The delete button on list items (both active and completed) in `src/routes/_authenticated.app.u.$unitId.lists.tsx` uses `variant="ghost"` with no explicit color classes, causing it to blend into the card background and appear hidden.
 
-In `src/routes/_authenticated.app.u.$unitId.expenses.tsx`, inside the category-filter PopoverContent:
-
-1. Add a small footer row below the checkbox list with two buttons:
-   - **Select All** — selects every `categoryOptions` item plus `UNASSIGNED` in one click.
-   - **Clear** — resets `categoryFilters` to an empty array (same as current "All categories" behavior).
-2. Keep the existing checkbox list and "All categories" top-row untouched.
-3. No state/schema changes beyond `setCategoryFilters` calls.
-
-This is purely UI polish on the existing multi-select popover.
+Plan:
+1. Add explicit color classes (e.g., `text-muted-foreground hover:text-foreground`) to the item-level delete `<Button>` in `ListItemRow` so the `X` icon is clearly visible.
+2. Apply the same fix to the completed items delete button in `CompletedListGroup`.

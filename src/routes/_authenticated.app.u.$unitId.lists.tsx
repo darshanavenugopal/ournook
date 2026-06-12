@@ -394,6 +394,7 @@ function ListItemRow({
         <span className="text-[10px] uppercase tracking-wide text-muted-foreground">Task</span>
       )}
       <Button variant="ghost" size="icon"
+        className="text-muted-foreground hover:text-foreground"
         onClick={() => onRemove(item)}>
         <X className="h-4 w-4" />
       </Button>
@@ -496,6 +497,7 @@ function CompletedListGroup({
               )}
               <Button
                 variant="ghost" size="icon"
+                className="text-muted-foreground hover:text-foreground"
                 onClick={() => onRemove(item)}
               >
                 <X className="h-4 w-4" />
