@@ -13,18 +13,19 @@ import {
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
+import {
+  Popover, PopoverContent, PopoverTrigger,
+} from "@/components/ui/popover";
 import { Plus, Trash2, CheckSquare, Repeat } from "lucide-react";
 import { RecurrenceFields } from "@/components/recurrence-fields";
 import { RecurrenceScopeDialog, type RecurrenceScope } from "@/components/recurrence-scope-dialog";
 import { EMPTY_RECURRENCE, describeRecurrence, type Recurrence } from "@/lib/recurrence";
 import { EditTaskDialog, combineDateTime, type Task, type UnitMember } from "@/components/edit-task-dialog";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { format } from "date-fns";
 
 const UNASSIGNED = "__unassigned__";
-const FILTER_ALL = "__all__";
-const FILTER_ME = "__me__";
-const FILTER_UNASSIGNED = "__unassigned__";
 
 export const Route = createFileRoute("/_authenticated/app/u/$unitId/reminders")({
   component: TasksPage,
