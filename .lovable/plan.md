@@ -1,22 +1,21 @@
-Add pagination to the Calendar page's List view (`src/routes/_authenticated.app.u.$unitId.calendar.tsx`). Calendar (month/week/day) view is unchanged.
+Update the Expenses page pagination to match the Calendar List implementation.
 
-## Behavior
-- Default page size: 10 items per page.
-- Page-size options: 10, 25, 50, 100.
-- Controls render only in List mode, below the list.
-- Page resets to 1 when page size, sort direction, or the underlying item count changes.
-- If results fit on one page, hide pagination controls but keep the page-size selector.
+### Changes
 
-## UI
-Footer row under the list:
-- Left: "Showing X–Y of Z" text, plus a small Select for "Per page" (10 / 25 / 50 / 100).
-- Right: Prev / Next buttons with "Page N of M". Compact, matches existing outline-button styling. No need for numbered page links given expected volumes.
+1. **Replace hardcoded `PAGE_SIZE = 20` with stateful `pageSize`**
+   - Default: `10`
+   - Options: `10`, `25`, `50`, `100`
 
-## Implementation
-1. Add state: `pageSize` (default 10), `page` (default 1).
-2. Derive `pageCount = max(1, ceil(sortedList.length / pageSize))`.
-3. Clamp `page` via `useEffect` when `sortedList.length` or `pageSize` changes.
-4. Slice `sortedList` → `pagedList` and render that instead of `sortedList` in the list map.
-5. Render footer controls using existing `Select`/`Button` shadcn primitives.
+2. **Add a "Per page" `Select` dropdown** next to the pagination info text, using the existing `@/components/ui/select` primitives already imported.
 
-No schema or business-logic changes; purely presentational.
+3. **Add `ChevronLeft` and `ChevronRight` icons** to the Prev/Next buttons (import from `lucide-react`).
+
+4. **Always show pagination footer when there are visible expenses**, not only when they exceed the page size:
+   - Left side: "Showing X–Y of Z" text + "Per page" selector
+   - Right side: Prev/Next buttons with "Page N of M" label between them
+   - When `pageCount === 1`, hide the Prev/Next buttons but keep the info text and page-size selector.
+
+5. **Reset page to 1** when `pageSize` or `categoryFilters` change (already resets on category filter; extend to page size).
+
+### No schema or business-logic changes
+Purely presentational. Uses existing shadcn UI components and the same slicing math already present in the file.
