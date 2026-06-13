@@ -181,6 +181,20 @@ function CalendarPage() {
     );
   }, [calItems, sortDesc]);
 
+  const [pageSize, setPageSize] = useState(10);
+  const [page, setPage] = useState(1);
+  const pageCount = Math.max(1, Math.ceil(sortedList.length / pageSize));
+  useEffect(() => {
+    if (page > pageCount) setPage(1);
+  }, [pageCount, page]);
+  useEffect(() => { setPage(1); }, [pageSize, sortDesc]);
+  const pagedList = useMemo(
+    () => sortedList.slice((page - 1) * pageSize, page * pageSize),
+    [sortedList, page, pageSize],
+  );
+  const firstShown = sortedList.length === 0 ? 0 : (page - 1) * pageSize + 1;
+  const lastShown = Math.min(page * pageSize, sortedList.length);
+
   const remove = async (e: EventRow, occIndex = 0, occStart?: Date) => {
     if (e.series_id) {
       setDeleteTarget({ event: e, index: occIndex, start: occStart ?? new Date(e.starts_at) });
