@@ -423,7 +423,7 @@ function CalendarPage() {
               <p className="text-muted-foreground">No events or tasks yet.</p>
             </div>
           ) : (
-            sortedList.map((it) => (
+            sortedList.map((it) => null) && pagedList.map((it) => (
               <button
                 key={`${it.kind}-${it.id}`}
                 onClick={() => openItem(it)}
