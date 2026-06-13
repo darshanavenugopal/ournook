@@ -11,7 +11,7 @@ import {
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter,
 } from "@/components/ui/dialog";
-import { Plus, Trash2, Repeat, Calendar as CalendarIcon } from "lucide-react";
+import { Plus, Trash2, Repeat, Calendar as CalendarIcon, ChevronLeft, ChevronRight } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { format } from "date-fns";
@@ -107,11 +107,11 @@ function ExpensesPage() {
   const [scopeTarget, setScopeTarget] = useState<Expense | null>(null);
   const [editTarget, setEditTarget] = useState<Expense | null>(null);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [categoryFilters, setCategoryFilters] = useState<string[]>([]);
   const [summaryView, setSummaryView] = useState<"balances" | "totals">("balances");
-  const PAGE_SIZE = 20;
 
-  useEffect(() => { setPage(1); }, [categoryFilters]);
+  useEffect(() => { setPage(1); }, [categoryFilters, pageSize]);
 
   const matchesCategory = (cat: string | null) => {
     if (categoryFilters.length === 0) return true;
@@ -183,12 +183,14 @@ function ExpensesPage() {
     () => expenses.filter((e) => !e.is_template && matchesCategory(e.category)),
     [expenses, categoryFilters],
   );
-  const totalPages = Math.max(1, Math.ceil(visibleExpenses.length / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(visibleExpenses.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const pagedExpenses = useMemo(
-    () => visibleExpenses.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE),
-    [visibleExpenses, currentPage],
+    () => visibleExpenses.slice((currentPage - 1) * pageSize, currentPage * pageSize),
+    [visibleExpenses, currentPage, pageSize],
   );
+  const firstShown = visibleExpenses.length === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+  const lastShown = Math.min(currentPage * pageSize, visibleExpenses.length);
 
   const remove = async (e: Expense) => {
     if (e.series_id) { setScopeTarget(e); return; }
@@ -461,20 +463,35 @@ function ExpensesPage() {
           })}
         </div>
       )}
-      {visibleExpenses.length > PAGE_SIZE && (
-        <div className="flex items-center justify-between pt-2">
-          <p className="text-xs text-muted-foreground">
-            Showing {(currentPage - 1) * PAGE_SIZE + 1}–{Math.min(currentPage * PAGE_SIZE, visibleExpenses.length)} of {visibleExpenses.length}
-          </p>
-          <div className="flex items-center gap-2">
-            <Button size="sm" variant="outline" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>
-              Previous
-            </Button>
-            <span className="text-sm text-muted-foreground">Page {currentPage} of {totalPages}</span>
-            <Button size="sm" variant="outline" disabled={currentPage >= totalPages} onClick={() => setPage(currentPage + 1)}>
-              Next
-            </Button>
+      {visibleExpenses.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+          <div className="flex items-center gap-3">
+            <p className="text-xs text-muted-foreground">
+              Showing {firstShown}–{lastShown} of {visibleExpenses.length}
+            </p>
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs text-muted-foreground">Per page</span>
+              <Select value={String(pageSize)} onValueChange={(v) => setPageSize(Number(v))}>
+                <SelectTrigger className="h-8 w-[72px] text-xs"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {[10, 25, 50, 100].map((n) => (
+                    <SelectItem key={n} value={String(n)}>{n}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
+          {totalPages > 1 && (
+            <div className="flex items-center gap-2">
+              <Button size="sm" variant="outline" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>
+                <ChevronLeft className="h-3.5 w-3.5" /> Prev
+              </Button>
+              <span className="text-xs text-muted-foreground">Page {currentPage} of {totalPages}</span>
+              <Button size="sm" variant="outline" disabled={currentPage >= totalPages} onClick={() => setPage(currentPage + 1)}>
+                Next <ChevronRight className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          )}
         </div>
       )}
       <RecurrenceScopeDialog
