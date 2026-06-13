@@ -12,7 +12,8 @@ import {
 import { Calendar as BigCalendar, dateFnsLocalizer, type View } from "react-big-calendar";
 import { format, parse, startOfWeek, getDay, isSameDay } from "date-fns";
 import { enUS } from "date-fns/locale";
-import { CalendarIcon, CheckSquare, List as ListIcon, MapPin, Plus, Trash2, ArrowDownUp, Download, Share2, Repeat } from "lucide-react";
+import { CalendarIcon, CheckSquare, ChevronLeft, ChevronRight, List as ListIcon, MapPin, Plus, Trash2, ArrowDownUp, Download, Share2, Repeat } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { PlacesAutocomplete, type PlaceValue } from "@/components/places-autocomplete";
 import { eventToIcs, eventsToIcs, downloadIcs } from "@/lib/ics";
@@ -179,6 +180,20 @@ function CalendarPage() {
       sortDesc ? +b.start - +a.start : +a.start - +b.start,
     );
   }, [calItems, sortDesc]);
+
+  const [pageSize, setPageSize] = useState(10);
+  const [page, setPage] = useState(1);
+  const pageCount = Math.max(1, Math.ceil(sortedList.length / pageSize));
+  useEffect(() => {
+    if (page > pageCount) setPage(1);
+  }, [pageCount, page]);
+  useEffect(() => { setPage(1); }, [pageSize, sortDesc]);
+  const pagedList = useMemo(
+    () => sortedList.slice((page - 1) * pageSize, page * pageSize),
+    [sortedList, page, pageSize],
+  );
+  const firstShown = sortedList.length === 0 ? 0 : (page - 1) * pageSize + 1;
+  const lastShown = Math.min(page * pageSize, sortedList.length);
 
   const remove = async (e: EventRow, occIndex = 0, occStart?: Date) => {
     if (e.series_id) {
@@ -408,7 +423,7 @@ function CalendarPage() {
               <p className="text-muted-foreground">No events or tasks yet.</p>
             </div>
           ) : (
-            sortedList.map((it) => (
+            pagedList.map((it) => (
               <button
                 key={`${it.kind}-${it.id}`}
                 onClick={() => openItem(it)}
@@ -455,6 +470,36 @@ function CalendarPage() {
                 </div>
               </button>
             ))
+          )}
+          {sortedList.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <span>Showing {firstShown}–{lastShown} of {sortedList.length}</span>
+                <span className="hidden sm:inline">·</span>
+                <span className="flex items-center gap-1.5">
+                  <span>Per page</span>
+                  <Select value={String(pageSize)} onValueChange={(v) => setPageSize(Number(v))}>
+                    <SelectTrigger className="h-8 w-[72px]"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {[10, 25, 50, 100].map((n) => (
+                        <SelectItem key={n} value={String(n)}>{n}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </span>
+              </div>
+              {pageCount > 1 && (
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>
+                    <ChevronLeft className="h-3.5 w-3.5" /> Prev
+                  </Button>
+                  <span className="text-sm text-muted-foreground">Page {page} of {pageCount}</span>
+                  <Button variant="outline" size="sm" disabled={page >= pageCount} onClick={() => setPage((p) => Math.min(pageCount, p + 1))}>
+                    Next <ChevronRight className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              )}
+            </div>
           )}
         </div>
       )}
