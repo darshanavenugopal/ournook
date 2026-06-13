@@ -1,14 +1,22 @@
-Convert the Tasks page assignee filter (`src/routes/_authenticated.app.u.$unitId.reminders.tsx`) from a single-select `<Select>` to a multi-select Popover matching the Expenses categories filter pattern.
+Add pagination to the Calendar page's List view (`src/routes/_authenticated.app.u.$unitId.calendar.tsx`). Calendar (month/week/day) view is unchanged.
 
-Changes:
-1. Replace `assigneeFilter: string` state with `assigneeFilters: string[]` (empty = all).
-2. Update `filteredTasks` logic: empty array → show all; otherwise include task if its `assigned_to` (or `UNASSIGNED` sentinel when null) is in the list. "Me" is just the current user's id in the list.
-3. Replace the `<Select>` with a `<Popover>` containing:
-   - Trigger button showing "All assignees" / single name / "N assignees"
-   - "All assignees" clear-row at top
-   - Checkbox list: "Me" (current user), other members, "Unassigned"
-   - Footer with "Select all" and "Clear" buttons
-4. Add imports: `Popover`, `PopoverTrigger`, `PopoverContent`, `Checkbox`, `cn`. Remove now-unused `FILTER_ALL`/`FILTER_ME`/`FILTER_UNASSIGNED` Select-only constants if no longer referenced (keep `UNASSIGNED` sentinel for null assignees).
-5. Keep the "No tasks match this filter" empty-state, triggered when `assigneeFilters.length > 0`.
+## Behavior
+- Default page size: 10 items per page.
+- Page-size options: 10, 25, 50, 100.
+- Controls render only in List mode, below the list.
+- Page resets to 1 when page size, sort direction, or the underlying item count changes.
+- If results fit on one page, hide pagination controls but keep the page-size selector.
 
-No business-logic or schema changes.
+## UI
+Footer row under the list:
+- Left: "Showing X–Y of Z" text, plus a small Select for "Per page" (10 / 25 / 50 / 100).
+- Right: Prev / Next buttons with "Page N of M". Compact, matches existing outline-button styling. No need for numbered page links given expected volumes.
+
+## Implementation
+1. Add state: `pageSize` (default 10), `page` (default 1).
+2. Derive `pageCount = max(1, ceil(sortedList.length / pageSize))`.
+3. Clamp `page` via `useEffect` when `sortedList.length` or `pageSize` changes.
+4. Slice `sortedList` → `pagedList` and render that instead of `sortedList` in the list map.
+5. Render footer controls using existing `Select`/`Button` shadcn primitives.
+
+No schema or business-logic changes; purely presentational.
