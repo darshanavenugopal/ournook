@@ -12,7 +12,8 @@ import {
 import { Calendar as BigCalendar, dateFnsLocalizer, type View } from "react-big-calendar";
 import { format, parse, startOfWeek, getDay, isSameDay } from "date-fns";
 import { enUS } from "date-fns/locale";
-import { CalendarIcon, CheckSquare, List as ListIcon, MapPin, Plus, Trash2, ArrowDownUp, Download, Share2, Repeat } from "lucide-react";
+import { CalendarIcon, CheckSquare, ChevronLeft, ChevronRight, List as ListIcon, MapPin, Plus, Trash2, ArrowDownUp, Download, Share2, Repeat } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { PlacesAutocomplete, type PlaceValue } from "@/components/places-autocomplete";
 import { eventToIcs, eventsToIcs, downloadIcs } from "@/lib/ics";
