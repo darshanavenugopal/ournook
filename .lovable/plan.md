@@ -1,25 +1,34 @@
-Add pagination to the Tasks page (`src/routes/_authenticated.app.u.$unitId.reminders.tsx`) matching the Calendar List / Expenses pattern.
+Cap recurring occurrences shown in list views to the next 6 months so heavy recurrences don't flood the lists.
 
-### Changes
+### Where the clutter comes from
+- **Events** (`src/routes/_authenticated.app.u.$unitId.calendar.tsx`): `expandOccurrences` runs from `year - 1` to `year + 2`, so a daily/weekly recurring event produces hundreds of rows in the List view and in the counts.
+- **Tasks** (`src/routes/_authenticated.app.u.$unitId.reminders.tsx`): the DB trigger `create_next_reminder_occurrence` only inserts the *next* occurrence when the current one is completed, so the Open list naturally shows at most one row per series. No change needed there.
 
-1. **Imports**
-   - Add `useMemo`, `useEffect` from react
-   - Add `ChevronLeft`, `ChevronRight` from `lucide-react`
+### Changes — `calendar.tsx` only
 
-2. **State** (shared across both sections, one page-size selector)
-   - `pageSize` (default `10`, options `10 / 25 / 50 / 100`)
-   - `openPage` (default `1`) for Open section
-   - `donePage` (default `1`) for Completed section
-   - Reset both pages to `1` when `pageSize` or `assigneeFilters` change
+1. **Add a horizon constant** at the top of the component: `const LIST_HORIZON_MONTHS = 6;`
 
-3. **Derived values**
-   - `openPageCount = Math.max(1, Math.ceil(open_.length / pageSize))`
-   - `donePageCount = Math.max(1, Math.ceil(done.length / pageSize))`
-   - `pagedOpen` / `pagedDone` slices
-   - `firstShown` / `lastShown` per section
+2. **Compute a windowed item list for the List view**:
+   ```ts
+   const listHorizonEnd = useMemo(() => {
+     const d = new Date();
+     d.setMonth(d.getMonth() + LIST_HORIZON_MONTHS);
+     return d;
+   }, []);
+   const windowedItems = useMemo(
+     () => calItems.filter((it) => it.start <= listHorizonEnd),
+     [calItems, listHorizonEnd],
+   );
+   ```
 
-4. **Render**
-   - Open section: render `pagedOpen` instead of `open_.map(...)`. Below the list, show pagination footer: "Showing X–Y of Z" + "Per page" Select on the left, Prev/Next with "Page N of M" on the right (Prev/Next hidden when `openPageCount === 1`).
-   - Completed section (only when `showCompleted` is true): render `pagedDone` with its own footer, same layout. The same `pageSize` selector lives in the Open section's footer only (single source of truth); Completed footer just shows count + Prev/Next.
+3. **Drive the List from `windowedItems`** instead of `calItems`:
+   - `sortedList` sorts `windowedItems`.
+   - Pagination math (`pageCount`, `pagedList`, `firstShown`, `lastShown`) uses `sortedList` (already does) — so picks up the cap automatically.
 
-5. **No business-logic / schema changes** — purely presentational. Filter behavior, recurrence dialogs, and task CRUD stay identical.
+4. **Footer hint**: when `windowedItems.length < calItems.length`, render a small muted line under the list footer:
+   `"Showing the next 6 months. Switch to Calendar view for later dates."`
+
+5. **Calendar grid view stays unchanged** — `BigCalendar` receives the full `calItems` so month/week/day cells still render every occurrence in their visible range. Month-cell badges (`countsByDay`) also stay on `calItems` so a future month a user navigates to still shows correct counts.
+
+### No backend changes
+Trigger-based task recurrence already self-limits to one open instance per series, so the Tasks page needs no edits.
