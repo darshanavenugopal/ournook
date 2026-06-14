@@ -175,11 +175,23 @@ function CalendarPage() {
       .sort((a, b) => +a.start - +b.start);
   }, [calItems, selectedDay]);
 
+  const LIST_HORIZON_MONTHS = 6;
+  const listHorizonEnd = useMemo(() => {
+    const d = new Date();
+    d.setMonth(d.getMonth() + LIST_HORIZON_MONTHS);
+    return d;
+  }, []);
+  const windowedItems = useMemo(
+    () => calItems.filter((it) => it.start <= listHorizonEnd),
+    [calItems, listHorizonEnd],
+  );
+  const listTruncated = windowedItems.length < calItems.length;
+
   const sortedList = useMemo(() => {
-    return [...calItems].sort((a, b) =>
+    return [...windowedItems].sort((a, b) =>
       sortDesc ? +b.start - +a.start : +a.start - +b.start,
     );
-  }, [calItems, sortDesc]);
+  }, [windowedItems, sortDesc]);
 
   const [pageSize, setPageSize] = useState(10);
   const [page, setPage] = useState(1);
