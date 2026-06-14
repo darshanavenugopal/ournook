@@ -44,6 +44,11 @@ function TasksPage() {
   const [recurrence, setRecurrence] = useState<Recurrence>(EMPTY_RECURRENCE);
   const [adding, setAdding] = useState(false);
   const [assigneeFilters, setAssigneeFilters] = useState<string[]>([]);
+  const [pageSize, setPageSize] = useState(10);
+  const [openPage, setOpenPage] = useState(1);
+  const [donePage, setDonePage] = useState(1);
+
+  useEffect(() => { setOpenPage(1); setDonePage(1); }, [pageSize, assigneeFilters]);
 
   const { data: currentUserId } = useQuery({
     queryKey: ["currentUserId"],
