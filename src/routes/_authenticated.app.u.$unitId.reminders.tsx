@@ -109,6 +109,23 @@ function TasksPage() {
   const open_ = filteredTasks.filter((t) => !t.completed_at);
   const done = filteredTasks.filter((t) => !!t.completed_at);
 
+  const openPageCount = Math.max(1, Math.ceil(open_.length / pageSize));
+  const donePageCount = Math.max(1, Math.ceil(done.length / pageSize));
+  const currentOpenPage = Math.min(openPage, openPageCount);
+  const currentDonePage = Math.min(donePage, donePageCount);
+  const pagedOpen = useMemo(
+    () => open_.slice((currentOpenPage - 1) * pageSize, currentOpenPage * pageSize),
+    [open_, currentOpenPage, pageSize],
+  );
+  const pagedDone = useMemo(
+    () => done.slice((currentDonePage - 1) * pageSize, currentDonePage * pageSize),
+    [done, currentDonePage, pageSize],
+  );
+  const openFirst = open_.length === 0 ? 0 : (currentOpenPage - 1) * pageSize + 1;
+  const openLast = Math.min(currentOpenPage * pageSize, open_.length);
+  const doneFirst = done.length === 0 ? 0 : (currentDonePage - 1) * pageSize + 1;
+  const doneLast = Math.min(currentDonePage * pageSize, done.length);
+
   const add = async () => {
     if (adding) return;
     if (!title.trim()) return;
