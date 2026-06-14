@@ -356,8 +356,39 @@ function TasksPage() {
         <>
           <section className="space-y-2">
             <h2 className="text-sm font-medium text-muted-foreground">Open ({open_.length})</h2>
-            {open_.map((t) => <TaskRow key={t.id} task={t} memberById={memberById} onToggle={toggleComplete} onDelete={remove} onEdit={setEditTarget} />)}
+            {pagedOpen.map((t) => <TaskRow key={t.id} task={t} memberById={memberById} onToggle={toggleComplete} onDelete={remove} onEdit={setEditTarget} />)}
             {open_.length === 0 && <p className="text-sm text-muted-foreground">All done. 🎉</p>}
+            {open_.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                <div className="flex items-center gap-3">
+                  <p className="text-xs text-muted-foreground">
+                    Showing {openFirst}–{openLast} of {open_.length}
+                  </p>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs text-muted-foreground">Per page</span>
+                    <Select value={String(pageSize)} onValueChange={(v) => setPageSize(Number(v))}>
+                      <SelectTrigger className="h-8 w-[72px] text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {[10, 25, 50, 100].map((n) => (
+                          <SelectItem key={n} value={String(n)}>{n}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                {openPageCount > 1 && (
+                  <div className="flex items-center gap-2">
+                    <Button size="sm" variant="outline" disabled={currentOpenPage <= 1} onClick={() => setOpenPage(currentOpenPage - 1)}>
+                      <ChevronLeft className="h-3.5 w-3.5" /> Prev
+                    </Button>
+                    <span className="text-xs text-muted-foreground">Page {currentOpenPage} of {openPageCount}</span>
+                    <Button size="sm" variant="outline" disabled={currentOpenPage >= openPageCount} onClick={() => setOpenPage(currentOpenPage + 1)}>
+                      Next <ChevronRight className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
           </section>
 
           {done.length > 0 && (
@@ -368,7 +399,25 @@ function TasksPage() {
               >
                 {showCompleted ? "Hide" : "Show"} completed ({done.length})
               </button>
-              {showCompleted && done.map((t) => <TaskRow key={t.id} task={t} memberById={memberById} onToggle={toggleComplete} onDelete={remove} onEdit={setEditTarget} />)}
+              {showCompleted && pagedDone.map((t) => <TaskRow key={t.id} task={t} memberById={memberById} onToggle={toggleComplete} onDelete={remove} onEdit={setEditTarget} />)}
+              {showCompleted && done.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                  <p className="text-xs text-muted-foreground">
+                    Showing {doneFirst}–{doneLast} of {done.length}
+                  </p>
+                  {donePageCount > 1 && (
+                    <div className="flex items-center gap-2">
+                      <Button size="sm" variant="outline" disabled={currentDonePage <= 1} onClick={() => setDonePage(currentDonePage - 1)}>
+                        <ChevronLeft className="h-3.5 w-3.5" /> Prev
+                      </Button>
+                      <span className="text-xs text-muted-foreground">Page {currentDonePage} of {donePageCount}</span>
+                      <Button size="sm" variant="outline" disabled={currentDonePage >= donePageCount} onClick={() => setDonePage(currentDonePage + 1)}>
+                        Next <ChevronRight className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
             </section>
           )}
         </>
