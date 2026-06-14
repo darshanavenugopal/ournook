@@ -1,21 +1,25 @@
-Update the Expenses page pagination to match the Calendar List implementation.
+Add pagination to the Tasks page (`src/routes/_authenticated.app.u.$unitId.reminders.tsx`) matching the Calendar List / Expenses pattern.
 
 ### Changes
 
-1. **Replace hardcoded `PAGE_SIZE = 20` with stateful `pageSize`**
-   - Default: `10`
-   - Options: `10`, `25`, `50`, `100`
+1. **Imports**
+   - Add `useMemo`, `useEffect` from react
+   - Add `ChevronLeft`, `ChevronRight` from `lucide-react`
 
-2. **Add a "Per page" `Select` dropdown** next to the pagination info text, using the existing `@/components/ui/select` primitives already imported.
+2. **State** (shared across both sections, one page-size selector)
+   - `pageSize` (default `10`, options `10 / 25 / 50 / 100`)
+   - `openPage` (default `1`) for Open section
+   - `donePage` (default `1`) for Completed section
+   - Reset both pages to `1` when `pageSize` or `assigneeFilters` change
 
-3. **Add `ChevronLeft` and `ChevronRight` icons** to the Prev/Next buttons (import from `lucide-react`).
+3. **Derived values**
+   - `openPageCount = Math.max(1, Math.ceil(open_.length / pageSize))`
+   - `donePageCount = Math.max(1, Math.ceil(done.length / pageSize))`
+   - `pagedOpen` / `pagedDone` slices
+   - `firstShown` / `lastShown` per section
 
-4. **Always show pagination footer when there are visible expenses**, not only when they exceed the page size:
-   - Left side: "Showing X–Y of Z" text + "Per page" selector
-   - Right side: Prev/Next buttons with "Page N of M" label between them
-   - When `pageCount === 1`, hide the Prev/Next buttons but keep the info text and page-size selector.
+4. **Render**
+   - Open section: render `pagedOpen` instead of `open_.map(...)`. Below the list, show pagination footer: "Showing X–Y of Z" + "Per page" Select on the left, Prev/Next with "Page N of M" on the right (Prev/Next hidden when `openPageCount === 1`).
+   - Completed section (only when `showCompleted` is true): render `pagedDone` with its own footer, same layout. The same `pageSize` selector lives in the Open section's footer only (single source of truth); Completed footer just shows count + Prev/Next.
 
-5. **Reset page to 1** when `pageSize` or `categoryFilters` change (already resets on category filter; extend to page size).
-
-### No schema or business-logic changes
-Purely presentational. Uses existing shadcn UI components and the same slicing math already present in the file.
+5. **No business-logic / schema changes** — purely presentational. Filter behavior, recurrence dialogs, and task CRUD stay identical.

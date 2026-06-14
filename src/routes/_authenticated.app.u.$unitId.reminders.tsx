@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, useParams } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -16,7 +16,7 @@ import {
 import {
   Popover, PopoverContent, PopoverTrigger,
 } from "@/components/ui/popover";
-import { Plus, Trash2, CheckSquare, Repeat } from "lucide-react";
+import { Plus, Trash2, CheckSquare, Repeat, ChevronLeft, ChevronRight } from "lucide-react";
 import { RecurrenceFields } from "@/components/recurrence-fields";
 import { RecurrenceScopeDialog, type RecurrenceScope } from "@/components/recurrence-scope-dialog";
 import { EMPTY_RECURRENCE, describeRecurrence, type Recurrence } from "@/lib/recurrence";
@@ -44,6 +44,11 @@ function TasksPage() {
   const [recurrence, setRecurrence] = useState<Recurrence>(EMPTY_RECURRENCE);
   const [adding, setAdding] = useState(false);
   const [assigneeFilters, setAssigneeFilters] = useState<string[]>([]);
+  const [pageSize, setPageSize] = useState(10);
+  const [openPage, setOpenPage] = useState(1);
+  const [donePage, setDonePage] = useState(1);
+
+  useEffect(() => { setOpenPage(1); setDonePage(1); }, [pageSize, assigneeFilters]);
 
   const { data: currentUserId } = useQuery({
     queryKey: ["currentUserId"],
@@ -103,6 +108,23 @@ function TasksPage() {
 
   const open_ = filteredTasks.filter((t) => !t.completed_at);
   const done = filteredTasks.filter((t) => !!t.completed_at);
+
+  const openPageCount = Math.max(1, Math.ceil(open_.length / pageSize));
+  const donePageCount = Math.max(1, Math.ceil(done.length / pageSize));
+  const currentOpenPage = Math.min(openPage, openPageCount);
+  const currentDonePage = Math.min(donePage, donePageCount);
+  const pagedOpen = useMemo(
+    () => open_.slice((currentOpenPage - 1) * pageSize, currentOpenPage * pageSize),
+    [open_, currentOpenPage, pageSize],
+  );
+  const pagedDone = useMemo(
+    () => done.slice((currentDonePage - 1) * pageSize, currentDonePage * pageSize),
+    [done, currentDonePage, pageSize],
+  );
+  const openFirst = open_.length === 0 ? 0 : (currentOpenPage - 1) * pageSize + 1;
+  const openLast = Math.min(currentOpenPage * pageSize, open_.length);
+  const doneFirst = done.length === 0 ? 0 : (currentDonePage - 1) * pageSize + 1;
+  const doneLast = Math.min(currentDonePage * pageSize, done.length);
 
   const add = async () => {
     if (adding) return;
@@ -334,8 +356,39 @@ function TasksPage() {
         <>
           <section className="space-y-2">
             <h2 className="text-sm font-medium text-muted-foreground">Open ({open_.length})</h2>
-            {open_.map((t) => <TaskRow key={t.id} task={t} memberById={memberById} onToggle={toggleComplete} onDelete={remove} onEdit={setEditTarget} />)}
+            {pagedOpen.map((t) => <TaskRow key={t.id} task={t} memberById={memberById} onToggle={toggleComplete} onDelete={remove} onEdit={setEditTarget} />)}
             {open_.length === 0 && <p className="text-sm text-muted-foreground">All done. 🎉</p>}
+            {open_.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                <div className="flex items-center gap-3">
+                  <p className="text-xs text-muted-foreground">
+                    Showing {openFirst}–{openLast} of {open_.length}
+                  </p>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs text-muted-foreground">Per page</span>
+                    <Select value={String(pageSize)} onValueChange={(v) => setPageSize(Number(v))}>
+                      <SelectTrigger className="h-8 w-[72px] text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {[10, 25, 50, 100].map((n) => (
+                          <SelectItem key={n} value={String(n)}>{n}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                {openPageCount > 1 && (
+                  <div className="flex items-center gap-2">
+                    <Button size="sm" variant="outline" disabled={currentOpenPage <= 1} onClick={() => setOpenPage(currentOpenPage - 1)}>
+                      <ChevronLeft className="h-3.5 w-3.5" /> Prev
+                    </Button>
+                    <span className="text-xs text-muted-foreground">Page {currentOpenPage} of {openPageCount}</span>
+                    <Button size="sm" variant="outline" disabled={currentOpenPage >= openPageCount} onClick={() => setOpenPage(currentOpenPage + 1)}>
+                      Next <ChevronRight className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
           </section>
 
           {done.length > 0 && (
@@ -346,7 +399,25 @@ function TasksPage() {
               >
                 {showCompleted ? "Hide" : "Show"} completed ({done.length})
               </button>
-              {showCompleted && done.map((t) => <TaskRow key={t.id} task={t} memberById={memberById} onToggle={toggleComplete} onDelete={remove} onEdit={setEditTarget} />)}
+              {showCompleted && pagedDone.map((t) => <TaskRow key={t.id} task={t} memberById={memberById} onToggle={toggleComplete} onDelete={remove} onEdit={setEditTarget} />)}
+              {showCompleted && done.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                  <p className="text-xs text-muted-foreground">
+                    Showing {doneFirst}–{doneLast} of {done.length}
+                  </p>
+                  {donePageCount > 1 && (
+                    <div className="flex items-center gap-2">
+                      <Button size="sm" variant="outline" disabled={currentDonePage <= 1} onClick={() => setDonePage(currentDonePage - 1)}>
+                        <ChevronLeft className="h-3.5 w-3.5" /> Prev
+                      </Button>
+                      <span className="text-xs text-muted-foreground">Page {currentDonePage} of {donePageCount}</span>
+                      <Button size="sm" variant="outline" disabled={currentDonePage >= donePageCount} onClick={() => setDonePage(currentDonePage + 1)}>
+                        Next <ChevronRight className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
             </section>
           )}
         </>
