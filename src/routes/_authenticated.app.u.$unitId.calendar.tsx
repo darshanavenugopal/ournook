@@ -513,6 +513,11 @@ function CalendarPage() {
               )}
             </div>
           )}
+          {listTruncated && (
+            <p className="text-xs text-muted-foreground pt-1">
+              Showing the next 6 months. Switch to Calendar view for later dates.
+            </p>
+          )}
         </div>
       )}
 
