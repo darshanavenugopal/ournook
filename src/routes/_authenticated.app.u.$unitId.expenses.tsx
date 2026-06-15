@@ -112,12 +112,56 @@ function ExpensesPage() {
   const [categoryFilters, setCategoryFilters] = useState<string[]>([]);
   const [summaryView, setSummaryView] = useState<"balances" | "totals">("balances");
 
-  useEffect(() => { setPage(1); }, [categoryFilters, pageSize]);
+  type RangePreset = "30d" | "3m" | "6m" | "ytd" | "all" | "custom";
+  const [rangePreset, setRangePreset] = useState<RangePreset>("3m");
+  const [customFrom, setCustomFrom] = useState<string>("");
+  const [customTo, setCustomTo] = useState<string>(format(new Date(), "yyyy-MM-dd"));
+
+  const { rangeFrom, rangeTo } = useMemo(() => {
+    const startOf = (d: Date) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
+    const endOfToday = () => { const x = new Date(); x.setHours(23, 59, 59, 999); return x; };
+    switch (rangePreset) {
+      case "30d": return { rangeFrom: startOf(subDays(new Date(), 30)), rangeTo: endOfToday() };
+      case "3m": return { rangeFrom: startOf(subMonths(new Date(), 3)), rangeTo: endOfToday() };
+      case "6m": return { rangeFrom: startOf(subMonths(new Date(), 6)), rangeTo: endOfToday() };
+      case "ytd": return { rangeFrom: startOf(new Date(new Date().getFullYear(), 0, 1)), rangeTo: endOfToday() };
+      case "all": return { rangeFrom: null as Date | null, rangeTo: null as Date | null };
+      case "custom": return {
+        rangeFrom: customFrom ? startOf(new Date(customFrom + "T00:00:00")) : null,
+        rangeTo: customTo ? new Date(customTo + "T23:59:59.999") : null,
+      };
+    }
+  }, [rangePreset, customFrom, customTo]);
+
+  const rangeLabel = useMemo(() => {
+    switch (rangePreset) {
+      case "30d": return "Last 30 days";
+      case "3m": return "Last 3 months";
+      case "6m": return "Last 6 months";
+      case "ytd": return "Year to date";
+      case "all": return "All time";
+      case "custom":
+        if (rangeFrom && rangeTo) return `${format(rangeFrom, "d MMM yy")} – ${format(rangeTo, "d MMM yy")}`;
+        if (rangeFrom) return `From ${format(rangeFrom, "d MMM yy")}`;
+        if (rangeTo) return `Until ${format(rangeTo, "d MMM yy")}`;
+        return "Custom";
+    }
+  }, [rangePreset, rangeFrom, rangeTo]);
+
+  useEffect(() => { setPage(1); }, [categoryFilters, pageSize, rangePreset, customFrom, customTo]);
 
   const matchesCategory = (cat: string | null) => {
     if (categoryFilters.length === 0) return true;
     if (cat == null) return categoryFilters.includes(UNASSIGNED);
     return categoryFilters.includes(cat);
+  };
+
+  const matchesDateRange = (iso: string) => {
+    if (!rangeFrom && !rangeTo) return true;
+    const d = new Date(iso);
+    if (rangeFrom && d < rangeFrom) return false;
+    if (rangeTo && d > rangeTo) return false;
+    return true;
   };
 
   const toggleCategoryFilter = (val: string) => {
