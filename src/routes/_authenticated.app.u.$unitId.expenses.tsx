@@ -504,7 +504,13 @@ function ExpensesPage() {
       </div>
 
       <div className="flex flex-wrap justify-end gap-2">
-        <ExportExpensesDialog unitId={unitId} members={members} />
+        <ExportExpensesDialog
+          unitId={unitId}
+          members={members}
+          initialRange={rangeFrom && rangeTo ? "range" : "all"}
+          initialFrom={rangeFrom ? format(rangeFrom, "yyyy-MM-dd") : undefined}
+          initialTo={rangeTo ? format(rangeTo, "yyyy-MM-dd") : undefined}
+        />
         <AddExpenseDialog
           unitId={unitId}
           members={members}
