@@ -278,9 +278,10 @@ function ExpensesPage() {
   return (
     <div className="space-y-6">
       <div className="rounded-lg border border-border bg-card p-5">
-        <div className="mb-3 flex items-center justify-between gap-2">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-medium text-muted-foreground">
             {summaryView === "balances" ? "Balances (open)" : "Totals spent"}
+            <span className="ml-1">· {rangeLabel}</span>
             {categoryFilters.length > 0 && (
               <span className="ml-1">· {
                 categoryFilters.length > 2
@@ -295,6 +296,66 @@ function ExpensesPage() {
               <span className="ml-1">· {totalsCurrencies.length} currencies</span>
             )}
           </h2>
+          <div className="flex items-center gap-2">
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="outline" size="sm" className="h-8 min-w-[160px] justify-between text-xs font-normal">
+                <CalendarIcon className="h-3.5 w-3.5 mr-1.5 opacity-70" />
+                <span className="truncate flex-1 text-left">{rangeLabel}</span>
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-64 p-2" align="end">
+              <div className="space-y-0.5">
+                {([
+                  ["30d", "Last 30 days"],
+                  ["3m", "Last 3 months"],
+                  ["6m", "Last 6 months"],
+                  ["ytd", "Year to date"],
+                  ["all", "All time"],
+                  ["custom", "Custom range"],
+                ] as [RangePreset, string][]).map(([val, label]) => (
+                  <button
+                    key={val}
+                    type="button"
+                    className={cn(
+                      "flex w-full items-center justify-between rounded-sm px-2 py-1.5 text-sm hover:bg-accent",
+                      rangePreset === val && "bg-accent",
+                    )}
+                    onClick={() => setRangePreset(val)}
+                  >
+                    <span>{label}</span>
+                    {rangePreset === val && <span className="text-xs text-muted-foreground">✓</span>}
+                  </button>
+                ))}
+              </div>
+              {rangePreset === "custom" && (
+                <div className="mt-2 grid grid-cols-2 gap-2 border-t border-border pt-2">
+                  <div className="space-y-1">
+                    <Label htmlFor="range-from" className="text-xs">From</Label>
+                    <Input
+                      id="range-from"
+                      type="date"
+                      value={customFrom}
+                      max={customTo || undefined}
+                      onChange={(e) => setCustomFrom(e.target.value)}
+                      className="h-8 text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="range-to" className="text-xs">To</Label>
+                    <Input
+                      id="range-to"
+                      type="date"
+                      value={customTo}
+                      min={customFrom || undefined}
+                      onChange={(e) => setCustomTo(e.target.value)}
+                      className="h-8 text-xs"
+                    />
+                  </div>
+                </div>
+              )}
+            </PopoverContent>
+          </Popover>
           <Popover>
             <PopoverTrigger asChild>
               <Button variant="outline" size="sm" className="h-8 w-[160px] justify-between text-xs font-normal">
