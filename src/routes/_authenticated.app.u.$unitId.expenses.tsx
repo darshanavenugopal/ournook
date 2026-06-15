@@ -420,6 +420,7 @@ function ExpensesPage() {
               </div>
             </PopoverContent>
           </Popover>
+          </div>
         </div>
         <Tabs value={summaryView} onValueChange={(v) => setSummaryView(v as "balances" | "totals")} className="mb-3">
           <TabsList className="h-8">
