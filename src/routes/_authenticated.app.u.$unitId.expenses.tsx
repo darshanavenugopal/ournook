@@ -188,7 +188,7 @@ function ExpensesPage() {
       }
     }
     return out;
-  }, [expenses, members, categoryFilters]);
+  }, [expenses, members, categoryFilters, rangeFrom, rangeTo]);
 
   const currencies = Object.keys(balancesByCurrency);
 
