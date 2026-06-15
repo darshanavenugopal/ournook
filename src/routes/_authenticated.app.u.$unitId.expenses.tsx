@@ -198,6 +198,7 @@ function ExpensesPage() {
     for (const e of expenses) {
       if (e.is_template) continue;
       if (!matchesCategory(e.category)) continue;
+      if (!matchesDateRange(e.expense_date)) continue;
       const cur = e.currency || "INR";
       if (!out[cur]) {
         out[cur] = { total: 0, count: 0, byPayer: {} };
