@@ -227,8 +227,8 @@ function ExpensesPage() {
   const categoryOptions = useMemo(() => buildCategoryOptions(expenses), [expenses]);
 
   const visibleExpenses = useMemo(
-    () => expenses.filter((e) => !e.is_template && matchesCategory(e.category)),
-    [expenses, categoryFilters],
+    () => expenses.filter((e) => !e.is_template && matchesCategory(e.category) && matchesDateRange(e.expense_date)),
+    [expenses, categoryFilters, rangeFrom, rangeTo],
   );
   const totalPages = Math.max(1, Math.ceil(visibleExpenses.length / pageSize));
   const currentPage = Math.min(page, totalPages);
