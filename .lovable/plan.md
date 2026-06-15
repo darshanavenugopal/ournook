@@ -1,34 +1,18 @@
-Cap recurring occurrences shown in list views to the next 6 months so heavy recurrences don't flood the lists.
+## Change
 
-### Where the clutter comes from
-- **Events** (`src/routes/_authenticated.app.u.$unitId.calendar.tsx`): `expandOccurrences` runs from `year - 1` to `year + 2`, so a daily/weekly recurring event produces hundreds of rows in the List view and in the counts.
-- **Tasks** (`src/routes/_authenticated.app.u.$unitId.reminders.tsx`): the DB trigger `create_next_reminder_occurrence` only inserts the *next* occurrence when the current one is completed, so the Open list naturally shows at most one row per series. No change needed there.
+In `src/routes/_authenticated.app.u.$unitId.expenses.tsx` (line 101), change the Supabase query order from:
 
-### Changes — `calendar.tsx` only
+```ts
+.order("created_at", { ascending: false })
+```
 
-1. **Add a horizon constant** at the top of the component: `const LIST_HORIZON_MONTHS = 6;`
+to:
 
-2. **Compute a windowed item list for the List view**:
-   ```ts
-   const listHorizonEnd = useMemo(() => {
-     const d = new Date();
-     d.setMonth(d.getMonth() + LIST_HORIZON_MONTHS);
-     return d;
-   }, []);
-   const windowedItems = useMemo(
-     () => calItems.filter((it) => it.start <= listHorizonEnd),
-     [calItems, listHorizonEnd],
-   );
-   ```
+```ts
+.order("expense_date", { ascending: false })
+.order("created_at", { ascending: false }) // tiebreaker for same-day entries
+```
 
-3. **Drive the List from `windowedItems`** instead of `calItems`:
-   - `sortedList` sorts `windowedItems`.
-   - Pagination math (`pageCount`, `pagedList`, `firstShown`, `lastShown`) uses `sortedList` (already does) — so picks up the cap automatically.
+This makes the expense list sort by the actual expense date (the date the user picks when logging the expense), with the entry timestamp as a stable tiebreaker when two expenses share the same date.
 
-4. **Footer hint**: when `windowedItems.length < calItems.length`, render a small muted line under the list footer:
-   `"Showing the next 6 months. Switch to Calendar view for later dates."`
-
-5. **Calendar grid view stays unchanged** — `BigCalendar` receives the full `calItems` so month/week/day cells still render every occurrence in their visible range. Month-cell badges (`countsByDay`) also stay on `calItems` so a future month a user navigates to still shows correct counts.
-
-### No backend changes
-Trigger-based task recurrence already self-limits to one open instance per series, so the Tasks page needs no edits.
+No schema changes needed — `expense_date` already exists on the `expenses` table and is indexed (`expenses_unit_date_idx`). Pagination already in place keeps working unchanged.

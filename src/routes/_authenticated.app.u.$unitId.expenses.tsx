@@ -98,6 +98,7 @@ function ExpensesPage() {
         .select("id, description, amount, paid_by, status, created_at, expense_date, currency, category, series_id, is_template, recurrence_freq, recurrence_interval, recurrence_count, recurrence_until, expense_splits(user_id, percentage)")
         .eq("unit_id", unitId)
         .is("deleted_at", null)
+        .order("expense_date", { ascending: false })
         .order("created_at", { ascending: false });
       if (error) throw error;
       return data as unknown as Expense[];
