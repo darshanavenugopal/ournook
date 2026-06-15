@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Download } from "lucide-react";
 import { format } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
@@ -37,17 +37,32 @@ type ExportRow = {
 
 
 export function ExportExpensesDialog({
-  unitId, unitName, members,
-}: { unitId: string; unitName?: string; members: Member[] }) {
+  unitId, unitName, members, initialRange, initialFrom, initialTo,
+}: {
+  unitId: string;
+  unitName?: string;
+  members: Member[];
+  initialRange?: "all" | "range";
+  initialFrom?: string;
+  initialTo?: string;
+}) {
   const [open, setOpen] = useState(false);
-  const [range, setRange] = useState<"all" | "range">("all");
   const today = format(new Date(), "yyyy-MM-dd");
   const monthStart = format(new Date(new Date().getFullYear(), new Date().getMonth(), 1), "yyyy-MM-dd");
-  const [from, setFrom] = useState(monthStart);
-  const [to, setTo] = useState(today);
+  const [range, setRange] = useState<"all" | "range">(initialRange ?? "all");
+  const [from, setFrom] = useState(initialFrom ?? monthStart);
+  const [to, setTo] = useState(initialTo ?? today);
   const [includeSettled, setIncludeSettled] = useState(true);
   const [includeTemplates, setIncludeTemplates] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  // Sync defaults from props when the dialog is opened so it reflects the latest page filter.
+  useEffect(() => {
+    if (!open) return;
+    if (initialRange) setRange(initialRange);
+    if (initialFrom) setFrom(initialFrom);
+    if (initialTo) setTo(initialTo);
+  }, [open, initialRange, initialFrom, initialTo]);
 
   const nameOf = (uid: string) =>
     members.find((m) => m.user_id === uid)?.profile?.display_name

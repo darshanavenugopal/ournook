@@ -14,7 +14,7 @@ import {
 import { Plus, Trash2, Repeat, Calendar as CalendarIcon, ChevronLeft, ChevronRight } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
-import { format } from "date-fns";
+import { format, subDays, subMonths } from "date-fns";
 import { cn } from "@/lib/utils";
 import { RecurrenceFields } from "@/components/recurrence-fields";
 import { RecurrenceScopeDialog, type RecurrenceScope } from "@/components/recurrence-scope-dialog";
@@ -112,12 +112,56 @@ function ExpensesPage() {
   const [categoryFilters, setCategoryFilters] = useState<string[]>([]);
   const [summaryView, setSummaryView] = useState<"balances" | "totals">("balances");
 
-  useEffect(() => { setPage(1); }, [categoryFilters, pageSize]);
+  type RangePreset = "30d" | "3m" | "6m" | "ytd" | "all" | "custom";
+  const [rangePreset, setRangePreset] = useState<RangePreset>("3m");
+  const [customFrom, setCustomFrom] = useState<string>("");
+  const [customTo, setCustomTo] = useState<string>(format(new Date(), "yyyy-MM-dd"));
+
+  const { rangeFrom, rangeTo } = useMemo(() => {
+    const startOf = (d: Date) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
+    const endOfToday = () => { const x = new Date(); x.setHours(23, 59, 59, 999); return x; };
+    switch (rangePreset) {
+      case "30d": return { rangeFrom: startOf(subDays(new Date(), 30)), rangeTo: endOfToday() };
+      case "3m": return { rangeFrom: startOf(subMonths(new Date(), 3)), rangeTo: endOfToday() };
+      case "6m": return { rangeFrom: startOf(subMonths(new Date(), 6)), rangeTo: endOfToday() };
+      case "ytd": return { rangeFrom: startOf(new Date(new Date().getFullYear(), 0, 1)), rangeTo: endOfToday() };
+      case "all": return { rangeFrom: null as Date | null, rangeTo: null as Date | null };
+      case "custom": return {
+        rangeFrom: customFrom ? startOf(new Date(customFrom + "T00:00:00")) : null,
+        rangeTo: customTo ? new Date(customTo + "T23:59:59.999") : null,
+      };
+    }
+  }, [rangePreset, customFrom, customTo]);
+
+  const rangeLabel = useMemo(() => {
+    switch (rangePreset) {
+      case "30d": return "Last 30 days";
+      case "3m": return "Last 3 months";
+      case "6m": return "Last 6 months";
+      case "ytd": return "Year to date";
+      case "all": return "All time";
+      case "custom":
+        if (rangeFrom && rangeTo) return `${format(rangeFrom, "d MMM yy")} – ${format(rangeTo, "d MMM yy")}`;
+        if (rangeFrom) return `From ${format(rangeFrom, "d MMM yy")}`;
+        if (rangeTo) return `Until ${format(rangeTo, "d MMM yy")}`;
+        return "Custom";
+    }
+  }, [rangePreset, rangeFrom, rangeTo]);
+
+  useEffect(() => { setPage(1); }, [categoryFilters, pageSize, rangePreset, customFrom, customTo]);
 
   const matchesCategory = (cat: string | null) => {
     if (categoryFilters.length === 0) return true;
     if (cat == null) return categoryFilters.includes(UNASSIGNED);
     return categoryFilters.includes(cat);
+  };
+
+  const matchesDateRange = (iso: string) => {
+    if (!rangeFrom && !rangeTo) return true;
+    const d = new Date(iso);
+    if (rangeFrom && d < rangeFrom) return false;
+    if (rangeTo && d > rangeTo) return false;
+    return true;
   };
 
   const toggleCategoryFilter = (val: string) => {
@@ -132,6 +176,7 @@ function ExpensesPage() {
     for (const e of expenses) {
       if (e.status === "settled" || e.is_template) continue;
       if (!matchesCategory(e.category)) continue;
+      if (!matchesDateRange(e.expense_date)) continue;
       const cur = e.currency || "INR";
       if (!out[cur]) {
         out[cur] = {};
@@ -143,7 +188,7 @@ function ExpensesPage() {
       }
     }
     return out;
-  }, [expenses, members, categoryFilters]);
+  }, [expenses, members, categoryFilters, rangeFrom, rangeTo]);
 
   const currencies = Object.keys(balancesByCurrency);
 
@@ -153,6 +198,7 @@ function ExpensesPage() {
     for (const e of expenses) {
       if (e.is_template) continue;
       if (!matchesCategory(e.category)) continue;
+      if (!matchesDateRange(e.expense_date)) continue;
       const cur = e.currency || "INR";
       if (!out[cur]) {
         out[cur] = { total: 0, count: 0, byPayer: {} };
@@ -164,7 +210,7 @@ function ExpensesPage() {
       out[cur].byPayer[e.paid_by] = (out[cur].byPayer[e.paid_by] ?? 0) + amt;
     }
     return out;
-  }, [expenses, members, categoryFilters]);
+  }, [expenses, members, categoryFilters, rangeFrom, rangeTo]);
 
   const totalsCurrencies = Object.keys(totalsByCurrency);
 
@@ -181,8 +227,8 @@ function ExpensesPage() {
   const categoryOptions = useMemo(() => buildCategoryOptions(expenses), [expenses]);
 
   const visibleExpenses = useMemo(
-    () => expenses.filter((e) => !e.is_template && matchesCategory(e.category)),
-    [expenses, categoryFilters],
+    () => expenses.filter((e) => !e.is_template && matchesCategory(e.category) && matchesDateRange(e.expense_date)),
+    [expenses, categoryFilters, rangeFrom, rangeTo],
   );
   const totalPages = Math.max(1, Math.ceil(visibleExpenses.length / pageSize));
   const currentPage = Math.min(page, totalPages);
@@ -232,9 +278,10 @@ function ExpensesPage() {
   return (
     <div className="space-y-6">
       <div className="rounded-lg border border-border bg-card p-5">
-        <div className="mb-3 flex items-center justify-between gap-2">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-medium text-muted-foreground">
             {summaryView === "balances" ? "Balances (open)" : "Totals spent"}
+            <span className="ml-1">· {rangeLabel}</span>
             {categoryFilters.length > 0 && (
               <span className="ml-1">· {
                 categoryFilters.length > 2
@@ -249,6 +296,66 @@ function ExpensesPage() {
               <span className="ml-1">· {totalsCurrencies.length} currencies</span>
             )}
           </h2>
+          <div className="flex items-center gap-2">
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="outline" size="sm" className="h-8 min-w-[160px] justify-between text-xs font-normal">
+                <CalendarIcon className="h-3.5 w-3.5 mr-1.5 opacity-70" />
+                <span className="truncate flex-1 text-left">{rangeLabel}</span>
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-64 p-2" align="end">
+              <div className="space-y-0.5">
+                {([
+                  ["30d", "Last 30 days"],
+                  ["3m", "Last 3 months"],
+                  ["6m", "Last 6 months"],
+                  ["ytd", "Year to date"],
+                  ["all", "All time"],
+                  ["custom", "Custom range"],
+                ] as [RangePreset, string][]).map(([val, label]) => (
+                  <button
+                    key={val}
+                    type="button"
+                    className={cn(
+                      "flex w-full items-center justify-between rounded-sm px-2 py-1.5 text-sm hover:bg-accent",
+                      rangePreset === val && "bg-accent",
+                    )}
+                    onClick={() => setRangePreset(val)}
+                  >
+                    <span>{label}</span>
+                    {rangePreset === val && <span className="text-xs text-muted-foreground">✓</span>}
+                  </button>
+                ))}
+              </div>
+              {rangePreset === "custom" && (
+                <div className="mt-2 grid grid-cols-2 gap-2 border-t border-border pt-2">
+                  <div className="space-y-1">
+                    <Label htmlFor="range-from" className="text-xs">From</Label>
+                    <Input
+                      id="range-from"
+                      type="date"
+                      value={customFrom}
+                      max={customTo || undefined}
+                      onChange={(e) => setCustomFrom(e.target.value)}
+                      className="h-8 text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="range-to" className="text-xs">To</Label>
+                    <Input
+                      id="range-to"
+                      type="date"
+                      value={customTo}
+                      min={customFrom || undefined}
+                      onChange={(e) => setCustomTo(e.target.value)}
+                      className="h-8 text-xs"
+                    />
+                  </div>
+                </div>
+              )}
+            </PopoverContent>
+          </Popover>
           <Popover>
             <PopoverTrigger asChild>
               <Button variant="outline" size="sm" className="h-8 w-[160px] justify-between text-xs font-normal">
@@ -313,6 +420,7 @@ function ExpensesPage() {
               </div>
             </PopoverContent>
           </Popover>
+          </div>
         </div>
         <Tabs value={summaryView} onValueChange={(v) => setSummaryView(v as "balances" | "totals")} className="mb-3">
           <TabsList className="h-8">
@@ -396,7 +504,13 @@ function ExpensesPage() {
       </div>
 
       <div className="flex flex-wrap justify-end gap-2">
-        <ExportExpensesDialog unitId={unitId} members={members} />
+        <ExportExpensesDialog
+          unitId={unitId}
+          members={members}
+          initialRange={rangeFrom && rangeTo ? "range" : "all"}
+          initialFrom={rangeFrom ? format(rangeFrom, "yyyy-MM-dd") : undefined}
+          initialTo={rangeTo ? format(rangeTo, "yyyy-MM-dd") : undefined}
+        />
         <AddExpenseDialog
           unitId={unitId}
           members={members}
