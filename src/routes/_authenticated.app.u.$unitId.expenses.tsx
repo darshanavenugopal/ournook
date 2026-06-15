@@ -210,7 +210,7 @@ function ExpensesPage() {
       out[cur].byPayer[e.paid_by] = (out[cur].byPayer[e.paid_by] ?? 0) + amt;
     }
     return out;
-  }, [expenses, members, categoryFilters]);
+  }, [expenses, members, categoryFilters, rangeFrom, rangeTo]);
 
   const totalsCurrencies = Object.keys(totalsByCurrency);
 
