@@ -326,18 +326,21 @@ export type Database = {
       }
       profiles: {
         Row: {
+          calendar_feed_token: string
           created_at: string
           display_name: string | null
           email: string
           id: string
         }
         Insert: {
+          calendar_feed_token?: string
           created_at?: string
           display_name?: string | null
           email: string
           id: string
         }
         Update: {
+          calendar_feed_token?: string
           created_at?: string
           display_name?: string | null
           email?: string
@@ -552,6 +555,7 @@ export type Database = {
         Args: { _freq: string; _from: string; _interval: number }
         Returns: string
       }
+      regenerate_calendar_feed_token: { Args: never; Returns: string }
       rename_list: { Args: { _id: string; _title: string }; Returns: undefined }
       restore_event: { Args: { _id: string }; Returns: undefined }
       restore_expense: { Args: { _id: string }; Returns: undefined }
