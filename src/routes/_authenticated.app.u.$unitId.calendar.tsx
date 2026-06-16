@@ -60,7 +60,7 @@ const localizer = dateFnsLocalizer({ format, parse, startOfWeek, getDay, locales
 function CalendarPage() {
   const { unitId } = useParams({ from: "/_authenticated/app/u/$unitId/calendar" });
   const qc = useQueryClient();
-  const [mode, setMode] = useState<"list" | "calendar">("calendar");
+  const [mode, setMode] = useState<"list" | "calendar">("list");
   const [view, setView] = useState<View>("month");
   const [date, setDate] = useState(new Date());
   const [selectedDay, setSelectedDay] = useState<Date | null>(null);
@@ -306,16 +306,16 @@ function CalendarPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="inline-flex rounded-md border border-border bg-card p-0.5">
           <button
-            onClick={() => setMode("calendar")}
-            className={`flex items-center gap-1.5 rounded px-3 py-1.5 text-sm ${mode === "calendar" ? "bg-background shadow" : "text-muted-foreground"}`}
-          >
-            <CalendarIcon className="h-3.5 w-3.5" /> Calendar
-          </button>
-          <button
             onClick={() => setMode("list")}
             className={`flex items-center gap-1.5 rounded px-3 py-1.5 text-sm ${mode === "list" ? "bg-background shadow" : "text-muted-foreground"}`}
           >
             <ListIcon className="h-3.5 w-3.5" /> List
+          </button>
+          <button
+            onClick={() => setMode("calendar")}
+            className={`flex items-center gap-1.5 rounded px-3 py-1.5 text-sm ${mode === "calendar" ? "bg-background shadow" : "text-muted-foreground"}`}
+          >
+            <CalendarIcon className="h-3.5 w-3.5" /> Calendar
           </button>
         </div>
         <div className="flex items-center gap-2">
