@@ -118,7 +118,7 @@ function buildVEvent(e: EventRow, dtstamp: string): string {
   return lines.map(foldLine).join('\r\n')
 }
 
-export const Route = createFileRoute('/api/public/calendar/$token/feed/ics')({
+export const Route = createFileRoute('/api/public/calendar/$token/ics')({
   server: {
     handlers: {
       GET: async ({ params }) => {
