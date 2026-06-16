@@ -17,6 +17,7 @@ import { Route as AuthenticatedAppIndexRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedAppAccountRouteImport } from './routes/_authenticated.app.account'
 import { Route as AuthenticatedAppUUnitIdRouteImport } from './routes/_authenticated.app.u.$unitId'
 import { Route as AuthenticatedAppUUnitIdIndexRouteImport } from './routes/_authenticated.app.u.$unitId.index'
+import { Route as ApiPublicCalendarTokenIcsRouteImport } from './routes/api/public/calendar/$token.ics'
 import { Route as AuthenticatedAppUUnitIdSettingsRouteImport } from './routes/_authenticated.app.u.$unitId.settings'
 import { Route as AuthenticatedAppUUnitIdRemindersRouteImport } from './routes/_authenticated.app.u.$unitId.reminders'
 import { Route as AuthenticatedAppUUnitIdMembersRouteImport } from './routes/_authenticated.app.u.$unitId.members'
@@ -63,6 +64,12 @@ const AuthenticatedAppUUnitIdIndexRoute =
     id: '/',
     path: '/',
     getParentRoute: () => AuthenticatedAppUUnitIdRoute,
+  } as any)
+const ApiPublicCalendarTokenIcsRoute =
+  ApiPublicCalendarTokenIcsRouteImport.update({
+    id: '/api/public/calendar/$token/ics',
+    path: '/api/public/calendar/$token/ics',
+    getParentRoute: () => rootRouteImport,
   } as any)
 const AuthenticatedAppUUnitIdSettingsRoute =
   AuthenticatedAppUUnitIdSettingsRouteImport.update({
@@ -114,6 +121,7 @@ export interface FileRoutesByFullPath {
   '/app/u/$unitId/members': typeof AuthenticatedAppUUnitIdMembersRoute
   '/app/u/$unitId/reminders': typeof AuthenticatedAppUUnitIdRemindersRoute
   '/app/u/$unitId/settings': typeof AuthenticatedAppUUnitIdSettingsRoute
+  '/api/public/calendar/$token/ics': typeof ApiPublicCalendarTokenIcsRoute
   '/app/u/$unitId/': typeof AuthenticatedAppUUnitIdIndexRoute
 }
 export interface FileRoutesByTo {
@@ -128,6 +136,7 @@ export interface FileRoutesByTo {
   '/app/u/$unitId/members': typeof AuthenticatedAppUUnitIdMembersRoute
   '/app/u/$unitId/reminders': typeof AuthenticatedAppUUnitIdRemindersRoute
   '/app/u/$unitId/settings': typeof AuthenticatedAppUUnitIdSettingsRoute
+  '/api/public/calendar/$token/ics': typeof ApiPublicCalendarTokenIcsRoute
   '/app/u/$unitId': typeof AuthenticatedAppUUnitIdIndexRoute
 }
 export interface FileRoutesById {
@@ -145,6 +154,7 @@ export interface FileRoutesById {
   '/_authenticated/app/u/$unitId/members': typeof AuthenticatedAppUUnitIdMembersRoute
   '/_authenticated/app/u/$unitId/reminders': typeof AuthenticatedAppUUnitIdRemindersRoute
   '/_authenticated/app/u/$unitId/settings': typeof AuthenticatedAppUUnitIdSettingsRoute
+  '/api/public/calendar/$token/ics': typeof ApiPublicCalendarTokenIcsRoute
   '/_authenticated/app/u/$unitId/': typeof AuthenticatedAppUUnitIdIndexRoute
 }
 export interface FileRouteTypes {
@@ -162,6 +172,7 @@ export interface FileRouteTypes {
     | '/app/u/$unitId/members'
     | '/app/u/$unitId/reminders'
     | '/app/u/$unitId/settings'
+    | '/api/public/calendar/$token/ics'
     | '/app/u/$unitId/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -176,6 +187,7 @@ export interface FileRouteTypes {
     | '/app/u/$unitId/members'
     | '/app/u/$unitId/reminders'
     | '/app/u/$unitId/settings'
+    | '/api/public/calendar/$token/ics'
     | '/app/u/$unitId'
   id:
     | '__root__'
@@ -192,6 +204,7 @@ export interface FileRouteTypes {
     | '/_authenticated/app/u/$unitId/members'
     | '/_authenticated/app/u/$unitId/reminders'
     | '/_authenticated/app/u/$unitId/settings'
+    | '/api/public/calendar/$token/ics'
     | '/_authenticated/app/u/$unitId/'
   fileRoutesById: FileRoutesById
 }
@@ -200,6 +213,7 @@ export interface RootRouteChildren {
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
   LoginRoute: typeof LoginRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  ApiPublicCalendarTokenIcsRoute: typeof ApiPublicCalendarTokenIcsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -259,6 +273,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/app/u/$unitId/'
       preLoaderRoute: typeof AuthenticatedAppUUnitIdIndexRouteImport
       parentRoute: typeof AuthenticatedAppUUnitIdRoute
+    }
+    '/api/public/calendar/$token/ics': {
+      id: '/api/public/calendar/$token/ics'
+      path: '/api/public/calendar/$token/ics'
+      fullPath: '/api/public/calendar/$token/ics'
+      preLoaderRoute: typeof ApiPublicCalendarTokenIcsRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_authenticated/app/u/$unitId/settings': {
       id: '/_authenticated/app/u/$unitId/settings'
@@ -353,6 +374,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
   LoginRoute: LoginRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  ApiPublicCalendarTokenIcsRoute: ApiPublicCalendarTokenIcsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
