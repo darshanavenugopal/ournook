@@ -1,35 +1,33 @@
-## Add date range filter to Expenses tab
+## Goal
 
-### Scope
-Filter the entire Expenses page (Balances, Totals, list, pagination, and Export) by `expense_date`. Default = last 3 months (today minus 90 days → today).
+Let each user subscribe to their unit's events in Google / Outlook / Apple Calendar via a personal ICS (iCalendar) feed URL. This is one-way (Nook → user's calendar), auto-refreshing in the user's calendar app every few hours.
 
-### UI
-Add a date range control to `src/routes/_authenticated.app.u.$unitId.expenses.tsx`, placed in the summary card header next to the category filter:
+## Why ICS feed (vs OAuth push)
 
-- Trigger: outline Button showing the current range, e.g. "Last 3 months" or "Jan 5 – Apr 5, 2026".
-- Popover content:
-  - Preset buttons: **Last 30 days**, **Last 3 months** (default), **Last 6 months**, **Year to date**, **All time**, **Custom**.
-  - When Custom is picked: two `<Input type="date">` fields (From / To) wired the same way as `ExportExpensesDialog`.
-- State: `rangeFrom: Date | null`, `rangeTo: Date | null` (null = unbounded / All time). Initialize to last 3 months.
+- Zero per-user OAuth setup, works for all three providers identically.
+- No background sync workers, no extra DB writes, no recurring credit cost.
+- The user's calendar app does the polling; we just serve a text file.
 
-### Filtering behavior
-Add a `matchesDateRange(expenseDate)` helper alongside `matchesCategory`. Apply it everywhere category is currently applied:
-- `balancesByCurrency` useMemo
-- `totalsByCurrency` useMemo
-- `visibleExpenses` useMemo (drives the list + pagination)
+## Subtask breakdown (do one per day to spread credit usage). Now only Subtask 1 should be executed. 
 
-Reset `page` to 1 when the range changes (extend the existing `useEffect`).
+### Subtask 1 — Backend feed (do first)
 
-Update the summary header subtitle to include the active range alongside the existing category chip (e.g. "· Last 3 months").
+1. Migration: add `calendar_feed_token uuid` (unique, default `gen_random_uuid()`) to `profiles`, plus a `regenerate_calendar_feed_token()` SQL function the user can call to rotate. GRANTs + RLS already in place on profiles.
+2. New public server route `src/routes/api/public/calendar/$token.ics.ts`:
+  - Look up profile by token using `supabaseAdmin` (service role, loaded inside handler).
+  - For each unit the user is a member of, fetch non-deleted events.
+  - Expand recurrence (daily/weekly/monthly/yearly with interval/count/until) into RRULE — emit one VEVENT per series using RRULE, not pre-expanded instances, so the feed stays small.
+  - Return `text/calendar; charset=utf-8` with `Cache-Control: private, max-age=3600`.
+  - Skip `is_template` rows; skip events with `deleted_at`.
+3. No auth header required (the secret token in the URL is the auth). Token is per-user, rotatable.
 
-### Export
-`ExportExpensesDialog` already supports "All time" vs "Date range". Change it to:
-- Accept optional `initialFrom?: string`, `initialTo?: string`, `initialRange?: "all" | "range"` props.
-- Pass the page's current range into those props from `expenses.tsx`.
-- Default the radio to `"range"` when the page range is bounded, `"all"` when unbounded; pre-fill the From/To inputs with the page values (yyyy-MM-dd).
+## Technical notes
 
-User can still override inside the dialog before downloading — but out of the box it matches what's on screen, satisfying "export should correspond to the date range selected".
+- `*.ics` route must be under `/api/public/` so it bypasses auth on the published site; security comes from the unguessable UUID token.
+- Use a tiny hand-rolled ICS writer (~40 lines) instead of an npm dep — avoids Worker-incompat risk and keeps bundle small.
+- RRULE mapping: `recurrence_freq` → `FREQ=DAILY|WEEKLY|MONTHLY|YEARLY`, `recurrence_interval` → `INTERVAL=`, `recurrence_count` → `COUNT=`, `recurrence_until` → `UNTIL=` (UTC).
+- No edge functions, no cron, no external API calls = no ongoing cost.
 
-### Notes
-- No DB / schema changes. The existing `expenses_unit_date_idx (unit_id, expense_date DESC)` already supports range queries; client-side filter is fine here since the page already loads all expenses.
-- Recurring templates (`is_template = true`) are already excluded from visible list; keep that behavior. Templates have no meaningful `expense_date`, so the date filter only applies to non-template rows (matches current logic).
+## Credit-saving sequencing
+
+Today :  Subtask 1 (migration + feed route). 
