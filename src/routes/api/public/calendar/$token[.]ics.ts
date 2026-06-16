@@ -122,9 +122,7 @@ export const Route = createFileRoute('/api/public/calendar/$token.ics')({
   server: {
     handlers: {
       GET: async ({ params }) => {
-        const rawToken = params.token
-        // Strip .ics suffix if present (route path is /$token.ics handled below)
-        const token = rawToken.replace(/\.ics$/i, '')
+        const token = params.token
 
         // Basic UUID validation
         if (!/^[0-9a-f-]{36}$/i.test(token)) {
