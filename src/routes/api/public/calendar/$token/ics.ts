@@ -17,10 +17,16 @@ type EventRow = {
   created_at: string
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 function pad(n: number) {
   return n.toString().padStart(2, '0')
 }
 
+// Timed events are emitted as UTC (`...Z`) and rendered in the viewer's local
+// time by every major calendar app. All-day events use floating DATE values.
+// We deliberately do not emit a VTIMEZONE block because events.starts_at is a
+// `timestamptz` with no source-TZ column — UTC + DATE-only is RFC 5545 correct.
 function toIcsUtc(iso: string): string {
   const d = new Date(iso)
   return (
@@ -53,7 +59,6 @@ function escapeIcs(text: string): string {
 }
 
 function foldLine(line: string): string {
-  // RFC 5545: lines should be folded at 75 octets
   if (line.length <= 75) return line
   const out: string[] = []
   let i = 0
@@ -79,18 +84,15 @@ function buildRRule(e: EventRow): string | null {
   return parts.join(';')
 }
 
-function buildVEvent(e: EventRow, dtstamp: string): string {
+function buildVEvent(e: EventRow, dtstamp: string, alarm: boolean): string {
   const lines: string[] = ['BEGIN:VEVENT']
-  // Stable UID per series (so updates replace) or per event
   const uid = `${e.series_id ?? e.id}@ournook.lovable.app`
   lines.push(`UID:${uid}`)
   lines.push(`DTSTAMP:${dtstamp}`)
 
   if (e.all_day) {
     lines.push(`DTSTART;VALUE=DATE:${toIcsDate(e.starts_at)}`)
-    // DTEND for all-day is exclusive; add 1 day if ends == starts date
     const endDate = new Date(e.ends_at)
-    // If ends_at is same day as starts, bump by 1
     const startDate = new Date(e.starts_at)
     if (
       endDate.getUTCFullYear() === startDate.getUTCFullYear() &&
@@ -114,6 +116,17 @@ function buildVEvent(e: EventRow, dtstamp: string): string {
   const rrule = buildRRule(e)
   if (rrule) lines.push(`RRULE:${rrule}`)
 
+  if (alarm) {
+    // All-day: notify ~15h before start (≈9am the day before for a midnight start).
+    // Timed: 15 minutes before start.
+    const trigger = e.all_day ? '-PT15H' : '-PT15M'
+    lines.push('BEGIN:VALARM')
+    lines.push('ACTION:DISPLAY')
+    lines.push(`DESCRIPTION:${escapeIcs(e.title)}`)
+    lines.push(`TRIGGER:${trigger}`)
+    lines.push('END:VALARM')
+  }
+
   lines.push('END:VEVENT')
   return lines.map(foldLine).join('\r\n')
 }
@@ -121,19 +134,28 @@ function buildVEvent(e: EventRow, dtstamp: string): string {
 export const Route = createFileRoute('/api/public/calendar/$token/ics')({
   server: {
     handlers: {
-      GET: async ({ params }) => {
+      GET: async ({ params, request }) => {
         const token = params.token
 
-        // Basic UUID validation
-        if (!/^[0-9a-f-]{36}$/i.test(token)) {
+        if (!UUID_RE.test(token)) {
           return new Response('Not found', { status: 404 })
         }
+
+        const url = new URL(request.url)
+        const unitsParam = url.searchParams.get('units')
+        const alarm = url.searchParams.get('alarm') !== '0'
+
+        const requestedUnits = unitsParam
+          ? unitsParam
+              .split(',')
+              .map((s) => s.trim())
+              .filter((s) => UUID_RE.test(s))
+          : null
 
         const { supabaseAdmin } = await import(
           '@/integrations/supabase/client.server'
         )
 
-        // Find profile by token
         const { data: profile, error: profileErr } = await supabaseAdmin
           .from('profiles')
           .select('id')
@@ -144,7 +166,6 @@ export const Route = createFileRoute('/api/public/calendar/$token/ics')({
           return new Response('Not found', { status: 404 })
         }
 
-        // Find user's units
         const { data: memberships, error: memErr } = await supabaseAdmin
           .from('unit_members')
           .select('unit_id')
@@ -154,7 +175,12 @@ export const Route = createFileRoute('/api/public/calendar/$token/ics')({
           return new Response('Internal error', { status: 500 })
         }
 
-        const unitIds = (memberships ?? []).map((m) => m.unit_id)
+        let unitIds = (memberships ?? []).map((m) => m.unit_id)
+        if (requestedUnits && requestedUnits.length > 0) {
+          const allowed = new Set(unitIds)
+          unitIds = requestedUnits.filter((id) => allowed.has(id))
+        }
+
         let events: EventRow[] = []
 
         if (unitIds.length > 0) {
@@ -171,7 +197,6 @@ export const Route = createFileRoute('/api/public/calendar/$token/ics')({
             return new Response('Internal error', { status: 500 })
           }
 
-          // De-dupe: keep one row per series_id (the template/first), plus standalone
           const seenSeries = new Set<string>()
           events = (data as EventRow[] | null ?? []).filter((e) => {
             if (e.series_id) {
@@ -182,6 +207,17 @@ export const Route = createFileRoute('/api/public/calendar/$token/ics')({
           })
         }
 
+        // Use unit name as calendar title when feed is scoped to exactly one unit.
+        let calName = 'Nook'
+        if (unitIds.length === 1) {
+          const { data: u } = await supabaseAdmin
+            .from('units')
+            .select('name')
+            .eq('id', unitIds[0])
+            .maybeSingle()
+          if (u?.name) calName = `Nook — ${u.name}`
+        }
+
         const dtstamp = toIcsUtc(new Date().toISOString())
         const body = [
           'BEGIN:VCALENDAR',
@@ -189,8 +225,8 @@ export const Route = createFileRoute('/api/public/calendar/$token/ics')({
           'PRODID:-//Nook//Calendar Feed//EN',
           'CALSCALE:GREGORIAN',
           'METHOD:PUBLISH',
-          'X-WR-CALNAME:Nook',
-          ...events.map((e) => buildVEvent(e, dtstamp)),
+          `X-WR-CALNAME:${escapeIcs(calName)}`,
+          ...events.map((e) => buildVEvent(e, dtstamp, alarm)),
           'END:VCALENDAR',
         ].join('\r\n')
 
