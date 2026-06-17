@@ -1,42 +1,45 @@
-## Subtask 2 — Subscribe-in-calendar UI
+## Subtask 3 — Polish
 
-### 1. New component: `src/components/subscribe-calendar-dialog.tsx`
+### 1. Per-unit feed selection
 
-A self-contained dialog component invoked from the Calendar tab toolbar.
+**Route** `src/routes/api/public/calendar/$token/ics.ts`
+- Read optional `units` query param: `new URL(request.url).searchParams.get("units")`.
+- Parse as a comma-separated list of UUIDs; ignore malformed entries.
+- After loading the user's memberships, intersect with the requested list (so a stale link can never expose units the user no longer belongs to).
+- Empty / missing param → keep current behavior (all units, back-compatible).
+- Add `X-WR-CALNAME` value: when one unit is selected, use that unit's `name` (single extra query); otherwise keep "Nook".
 
-**Data:**
-- On open, query the current user's `profiles.calendar_feed_token` via `supabase.from("profiles").select("calendar_feed_token").eq("id", user.id).single()`. Cached via React Query (`["calendar-feed-token", userId]`).
-- Build feed URLs from `window.location.origin` + the token:
-  - `httpsUrl = ${origin}/api/public/calendar/${token}/ics`
-  - `webcalUrl = httpsUrl.replace(/^https?:/, "webcal:")`
+**UI** `src/components/subscribe-calendar-dialog.tsx`
+- Add a query for the user's units (`unit_members` join `units` for `id, name`) when dialog opens. Only show selector if the user has 2+ units.
+- Render a small checkbox list: "Include in this feed" with each unit name. Default: all checked.
+- Compute the URLs reactively: when all are checked, omit the param; otherwise append `?units=id1,id2`. webcal/https/Outlook deep link all rebuild from the same base.
+- Add tiny helper text: "Pick which nooks appear in this calendar feed."
 
-**UI:**
-- Read-only `<Input>` showing the `webcal://` URL with a Copy button (uses `navigator.clipboard.writeText`, toast on success).
-- Three one-tap buttons in a stacked block:
-  - **Apple / iOS** — `<a href={webcalUrl}>` (native subscribe prompt on macOS/iOS).
-  - **Google** — opens `https://calendar.google.com/calendar/u/0/r/settings/addbyurl` in a new tab, with helper text "Paste the URL above into the Add by URL field." A second Copy-https-URL button is shown next to it (Google's add-by-url page requires `https://`, not `webcal://`).
-  - **Outlook** — `https://outlook.live.com/calendar/0/addfromweb?url=${encodeURIComponent(httpsUrl)}&name=${encodeURIComponent("Our Nook — " + unitName)}` in a new tab.
-- **Regenerate link** button — calls `supabase.rpc("regenerate_calendar_feed_token")`, on success updates the cached token, invalidates the query, and toasts "Old link disabled. New link is live." with a confirm step (`AlertDialog`-style inline confirm) because it invalidates any existing subscriptions.
-- Helper text at the bottom: "Read-only feed. Calendars refresh on their own schedule (usually every few hours). Keep this link private — anyone with it can see your events."
+### 2. Default VALARM (15-minute reminder)
 
-### 2. Wire into Calendar tab
+**Route** — inside `buildVEvent`, append before `END:VEVENT`:
+- Timed events: a single VALARM with `TRIGGER:-PT15M`, `ACTION:DISPLAY`, `DESCRIPTION` echoing the event title.
+- All-day events: VALARM with `TRIGGER:-PT9H` relative to start (notifies at ~3pm the day before, the common Google default) — only when the row is all-day.
+- Add `?alarm=0` query param escape hatch on the feed route to disable VALARMs for users who'd rather rely on their calendar's own defaults. Default is on. Surface a checkbox "Add a 15-min reminder to events" in the dialog (default checked) that toggles this param.
 
-In `src/routes/_authenticated.app.u.$unitId.calendar.tsx`:
-- Import `SubscribeCalendarDialog` and a `Rss` (or `CalendarPlus`) icon from `lucide-react`.
-- Add a new `<Button variant="outline" size="sm">` labeled "Subscribe" in the toolbar (line ~327, next to Export), that opens the dialog. Pass `unitName` from the existing `unit` query for use in the Outlook deep link name.
+### 3. TZID / all-day handling
 
-### 3. No backend changes
+Current code is already RFC 5545-correct and needs no behavioral change:
+- Timed events: emitted as UTC (`...Z`). Google/Apple/Outlook render in the viewer's local time — the right behavior since `events.starts_at` is `timestamptz` and we have no per-event source TZ stored.
+- All-day events: `DTSTART;VALUE=DATE:` + `DTEND;VALUE=DATE:` (exclusive, bumped by 1 day when start/end are the same date) — floating dates, no TZ. Already implemented.
 
-Subtask 1 already shipped:
-- `profiles.calendar_feed_token` column
-- `regenerate_calendar_feed_token()` SQL function
-- `/api/public/calendar/$token/ics` server route
+What's added for robustness:
+- Emit a `BEGIN:VTIMEZONE`/`END:VTIMEZONE` block only if we ever introduce non-UTC TZIDs in the future — **not** added now (would be dead bytes). Leave a one-line code comment in the route explaining why we deliberately keep UTC + DATE-only.
 
-This subtask is UI-only. No new server functions, no migrations, no edge functions, no cron — keeps credit usage minimal.
+### Out of scope (per "optional, only if needed")
 
-### Technical notes
+- No VTIMEZONE block, no per-event timezone column migration.
+- No DST recurrence edge cases beyond what RRULE already handles.
+- No multi-calendar files or per-unit separate tokens — one token, one feed, filterable.
 
-- Use `webcal://` for Apple deep link and the displayed copy field (Apple/iOS auto-subscribes; Outlook desktop also handles `webcal://`).
-- Use `https://` for the Google "Add by URL" paste flow and the Outlook web `addfromweb?url=` param (it expects http(s)).
-- Regenerate is destructive — confirm before calling. After success, immediately re-render with the new token so the user can copy the fresh URL.
-- Dialog only fetches the token when opened (lazy) to avoid an extra request on every Calendar tab visit.
+### Files touched
+
+- `src/routes/api/public/calendar/$token/ics.ts` — accept `units` and `alarm` query params, intersect with memberships, emit VALARM, adjust `X-WR-CALNAME` for single-unit feeds, add clarifying comment.
+- `src/components/subscribe-calendar-dialog.tsx` — fetch user's units, show per-unit checkboxes when >1, show VALARM toggle, rebuild URLs from current selections.
+
+No DB migration. No new server function. No edge function. No cron.
