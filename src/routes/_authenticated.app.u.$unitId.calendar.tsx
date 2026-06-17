@@ -21,6 +21,7 @@ import { RecurrenceFields } from "@/components/recurrence-fields";
 import { RecurrenceScopeDialog, type RecurrenceScope } from "@/components/recurrence-scope-dialog";
 import { EMPTY_RECURRENCE, describeRecurrence, expandOccurrences, truncateRule, tailRule, addStep, type Recurrence } from "@/lib/recurrence";
 import { EditTaskDialog, type Task } from "@/components/edit-task-dialog";
+import { SubscribeCalendarDialog } from "@/components/subscribe-calendar-dialog";
 import "react-big-calendar/lib/css/react-big-calendar.css";
 
 
@@ -327,6 +328,7 @@ function CalendarPage() {
           <Button variant="outline" size="sm" onClick={exportAll} title="Download an .ics file you can import into Google, Apple, Outlook…">
             <Download className="h-3.5 w-3.5" /> Export
           </Button>
+          <SubscribeCalendarDialog unitName={unit?.name} />
           <Button onClick={() => { setEditing(null); setOpen(true); }}>
             <Plus className="h-4 w-4" /> New event
           </Button>
