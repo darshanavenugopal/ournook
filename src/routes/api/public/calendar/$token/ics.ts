@@ -50,7 +50,7 @@ export async function handleIcsRequest(
   const { data: memberships, error: memErr } = await supabaseAdmin
     .from('unit_members')
     .select('unit_id')
-    .eq('user_id', profile.id)
+    .eq('user_id', profile.user_id)
 
   if (memErr) return new Response('Internal error', { status: 500 })
 
