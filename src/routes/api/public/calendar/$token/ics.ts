@@ -40,9 +40,9 @@ export async function handleIcsRequest(
   const supabaseAdmin = await deps.getSupabaseAdmin()
 
   const { data: profile, error: profileErr } = await supabaseAdmin
-    .from('profiles')
-    .select('id')
-    .eq('calendar_feed_token', token)
+    .from('calendar_feed_tokens')
+    .select('user_id')
+    .eq('token', token)
     .maybeSingle()
 
   if (profileErr || !profile) return new Response('Not found', { status: 404 })

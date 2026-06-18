@@ -30,16 +30,9 @@ export function SubscribeCalendarDialog({ unitName, trigger }: Props) {
     queryKey: ["calendar-feed-token"],
     enabled: open,
     queryFn: async () => {
-      const { data: u } = await supabase.auth.getUser();
-      const uid = u.user?.id;
-      if (!uid) throw new Error("Not signed in");
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("calendar_feed_token")
-        .eq("id", uid)
-        .single();
+      const { data, error } = await supabase.rpc("my_calendar_feed_token");
       if (error) throw error;
-      return data.calendar_feed_token as string;
+      return data as string;
     },
   });
 

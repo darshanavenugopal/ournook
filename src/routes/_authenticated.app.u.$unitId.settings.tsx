@@ -118,9 +118,11 @@ function UnitSettingsPage() {
       action: {
         label: "Undo",
         onClick: async () => {
-          const { error: iErr } = await supabase
-            .from("unit_members")
-            .insert({ unit_id: unitId, user_id: m.user_id, role: m.role });
+          const { error: iErr } = await supabase.rpc("add_unit_member", {
+            _unit_id: unitId,
+            _user_id: m.user_id,
+            _role: m.role,
+          });
           if (iErr) return toast.error(iErr.message);
           qc.invalidateQueries({ queryKey: ["members-detail", unitId] });
         },
