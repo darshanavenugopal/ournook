@@ -40,9 +40,9 @@ export async function handleIcsRequest(
   const supabaseAdmin = await deps.getSupabaseAdmin()
 
   const { data: profile, error: profileErr } = await supabaseAdmin
-    .from('profiles')
-    .select('id')
-    .eq('calendar_feed_token', token)
+    .from('calendar_feed_tokens')
+    .select('user_id')
+    .eq('token', token)
     .maybeSingle()
 
   if (profileErr || !profile) return new Response('Not found', { status: 404 })
@@ -50,7 +50,7 @@ export async function handleIcsRequest(
   const { data: memberships, error: memErr } = await supabaseAdmin
     .from('unit_members')
     .select('unit_id')
-    .eq('user_id', profile.id)
+    .eq('user_id', profile.user_id)
 
   if (memErr) return new Response('Internal error', { status: 500 })
 

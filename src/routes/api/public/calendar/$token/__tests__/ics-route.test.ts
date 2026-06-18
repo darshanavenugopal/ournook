@@ -62,11 +62,11 @@ function makeDeps(f: Fixture): IcsDeps {
             return chain
           },
           maybeSingle: async () => {
-            if (table === 'profiles') {
+            if (table === 'calendar_feed_tokens') {
               const tok = state.filters.find(
-                (x: any) => x[0] === 'eq' && x[1] === 'calendar_feed_token',
+                (x: any) => x[0] === 'eq' && x[1] === 'token',
               )?.[2]
-              if (tok === profileToken) return { data: { id: UID }, error: null }
+              if (tok === profileToken) return { data: { user_id: UID }, error: null }
               return { data: null, error: null }
             }
             if (table === 'units') {
