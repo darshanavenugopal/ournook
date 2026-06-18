@@ -1,0 +1,274 @@
+import { describe, expect, it } from 'vitest'
+import {
+  buildRRule,
+  buildVCalendar,
+  buildVEvent,
+  dedupeBySeries,
+  escapeIcs,
+  filterUnits,
+  foldLine,
+  type EventRow,
+} from '../ics-builder'
+import { getChildren, getProp, getProps, parseIcs } from './ics-parser'
+
+const DTSTAMP = '20260101T000000Z'
+
+function ev(overrides: Partial<EventRow> = {}): EventRow {
+  return {
+    id: 'e1',
+    unit_id: 'u1',
+    title: 'Sample',
+    description: null,
+    location_text: null,
+    starts_at: '2026-06-18T14:00:00Z',
+    ends_at: '2026-06-18T15:30:00Z',
+    all_day: false,
+    recurrence_freq: null,
+    recurrence_interval: 1,
+    recurrence_count: null,
+    recurrence_until: null,
+    series_id: null,
+    created_at: '2026-01-01T00:00:00Z',
+    ...overrides,
+  }
+}
+
+function wrap(vevent: string): string {
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', vevent, 'END:VCALENDAR'].join('\r\n')
+}
+
+describe('VALARM', () => {
+  it('timed event with alarm=true → one VALARM, ACTION DISPLAY, TRIGGER -PT15M', () => {
+    const cal = parseIcs(wrap(buildVEvent(ev({ title: 'Lunch' }), DTSTAMP, true)))
+    const valarms = getChildren(cal.children[0], 'VALARM')
+    expect(valarms).toHaveLength(1)
+    expect(getProp(valarms[0], 'ACTION')?.value).toBe('DISPLAY')
+    expect(getProp(valarms[0], 'TRIGGER')?.value).toBe('-PT15M')
+    expect(getProp(valarms[0], 'DESCRIPTION')?.value).toBe('Lunch')
+  })
+
+  it('all-day event with alarm=true → TRIGGER -PT15H', () => {
+    const cal = parseIcs(
+      wrap(
+        buildVEvent(
+          ev({ all_day: true, starts_at: '2026-06-18T00:00:00Z', ends_at: '2026-06-18T00:00:00Z' }),
+          DTSTAMP,
+          true,
+        ),
+      ),
+    )
+    const valarm = getChildren(cal.children[0], 'VALARM')[0]
+    expect(getProp(valarm, 'TRIGGER')?.value).toBe('-PT15H')
+  })
+
+  it('alarm=false → no VALARM emitted', () => {
+    const cal = parseIcs(wrap(buildVEvent(ev(), DTSTAMP, false)))
+    expect(getChildren(cal.children[0], 'VALARM')).toHaveLength(0)
+  })
+})
+
+describe('TZID / DATE handling', () => {
+  it('all-day single-day → DTEND is start+1 (exclusive), DATE value, no TZID, no Z', () => {
+    const cal = parseIcs(
+      wrap(
+        buildVEvent(
+          ev({ all_day: true, starts_at: '2026-06-18T00:00:00Z', ends_at: '2026-06-18T00:00:00Z' }),
+          DTSTAMP,
+          false,
+        ),
+      ),
+    )
+    const v = cal.children[0]
+    const start = getProp(v, 'DTSTART')!
+    const end = getProp(v, 'DTEND')!
+    expect(start.params.VALUE).toBe('DATE')
+    expect(end.params.VALUE).toBe('DATE')
+    expect(start.params.TZID).toBeUndefined()
+    expect(end.params.TZID).toBeUndefined()
+    expect(start.value).toMatch(/^\d{8}$/)
+    expect(start.value).toBe('20260618')
+    expect(end.value).toBe('20260619')
+    expect(start.value.endsWith('Z')).toBe(false)
+  })
+
+  it('multi-day all-day → DTEND uses stored end date as-is', () => {
+    const cal = parseIcs(
+      wrap(
+        buildVEvent(
+          ev({ all_day: true, starts_at: '2026-06-18T00:00:00Z', ends_at: '2026-06-20T00:00:00Z' }),
+          DTSTAMP,
+          false,
+        ),
+      ),
+    )
+    const v = cal.children[0]
+    expect(getProp(v, 'DTEND')?.value).toBe('20260620')
+  })
+
+  it('timed event → UTC Z form, no TZID, no VALUE param, round-trips', () => {
+    const cal = parseIcs(
+      wrap(
+        buildVEvent(
+          ev({ starts_at: '2026-06-18T14:00:00Z', ends_at: '2026-06-18T15:30:00Z' }),
+          DTSTAMP,
+          false,
+        ),
+      ),
+    )
+    const v = cal.children[0]
+    const start = getProp(v, 'DTSTART')!
+    expect(start.value).toBe('20260618T140000Z')
+    expect(start.params.TZID).toBeUndefined()
+    expect(start.params.VALUE).toBeUndefined()
+    // Round trip
+    const m = start.value.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/)!
+    const iso = `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}Z`
+    expect(new Date(iso).getTime()).toBe(new Date('2026-06-18T14:00:00Z').getTime())
+  })
+})
+
+describe('RRULE mapping', () => {
+  const rr = (over: Partial<EventRow>) => buildRRule(ev(over))
+
+  it('daily, interval=1 → FREQ=DAILY (no INTERVAL)', () => {
+    expect(rr({ recurrence_freq: 'daily', recurrence_interval: 1 })).toBe('FREQ=DAILY')
+  })
+
+  it('weekly, interval=2, count=10', () => {
+    expect(
+      rr({ recurrence_freq: 'weekly', recurrence_interval: 2, recurrence_count: 10 }),
+    ).toBe('FREQ=WEEKLY;INTERVAL=2;COUNT=10')
+  })
+
+  it('monthly with until → UTC basic format ending Z', () => {
+    const out = rr({
+      recurrence_freq: 'monthly',
+      recurrence_interval: 1,
+      recurrence_until: '2026-12-31T23:59:59Z',
+    })
+    expect(out).toBe('FREQ=MONTHLY;UNTIL=20261231T235959Z')
+  })
+
+  it('yearly minimal', () => {
+    expect(rr({ recurrence_freq: 'yearly', recurrence_interval: 1 })).toBe('FREQ=YEARLY')
+  })
+
+  it('no recurrence_freq → null (no RRULE line emitted)', () => {
+    expect(rr({ recurrence_freq: null })).toBeNull()
+    const cal = parseIcs(wrap(buildVEvent(ev(), DTSTAMP, false)))
+    expect(getProp(cal.children[0], 'RRULE')).toBeUndefined()
+  })
+
+  it('count wins over until when both set', () => {
+    const out = rr({
+      recurrence_freq: 'daily',
+      recurrence_interval: 1,
+      recurrence_count: 5,
+      recurrence_until: '2026-12-31T00:00:00Z',
+    })
+    expect(out).toBe('FREQ=DAILY;COUNT=5')
+  })
+})
+
+describe('escaping and folding', () => {
+  it('escapes , ; \\ and newline', () => {
+    expect(escapeIcs('a, b; c\\d\ne')).toBe('a\\, b\\; c\\\\d\\ne')
+  })
+
+  it('folds long lines and unfolds back to original via parser', () => {
+    const long = 'X'.repeat(200)
+    const folded = foldLine(`SUMMARY:${long}`)
+    expect(folded.includes('\r\n ')).toBe(true)
+    const cal = parseIcs(
+      wrap(buildVEvent(ev({ title: long }), DTSTAMP, false)),
+    )
+    expect(getProp(cal.children[0], 'SUMMARY')?.value).toBe(long)
+  })
+})
+
+describe('buildVCalendar', () => {
+  it('wraps with required headers and X-WR-CALNAME', () => {
+    const text = buildVCalendar({
+      calName: 'Nook — Home',
+      events: [],
+      dtstamp: DTSTAMP,
+      alarm: false,
+    })
+    const cal = parseIcs(text)
+    expect(cal.name).toBe('VCALENDAR')
+    expect(getProp(cal, 'VERSION')?.value).toBe('2.0')
+    expect(getProp(cal, 'PRODID')?.value).toContain('Nook')
+    expect(getProp(cal, 'X-WR-CALNAME')?.value).toBe('Nook — Home')
+    expect(getChildren(cal, 'VEVENT')).toHaveLength(0)
+  })
+
+  it('emits one VEVENT per event', () => {
+    const text = buildVCalendar({
+      calName: 'Nook',
+      events: [ev({ id: 'a', title: 'A' }), ev({ id: 'b', title: 'B' })],
+      dtstamp: DTSTAMP,
+      alarm: false,
+    })
+    const cal = parseIcs(text)
+    const titles = getChildren(cal, 'VEVENT').map(
+      (v) => getProp(v, 'SUMMARY')?.value,
+    )
+    expect(titles).toEqual(['A', 'B'])
+  })
+
+  it('uses CRLF line endings', () => {
+    const text = buildVCalendar({
+      calName: 'Nook',
+      events: [],
+      dtstamp: DTSTAMP,
+      alarm: false,
+    })
+    expect(text.includes('\r\n')).toBe(true)
+  })
+})
+
+describe('pure filters', () => {
+  it('filterUnits → returns member ids when requested is null/empty', () => {
+    expect(filterUnits(['a', 'b'], null)).toEqual(['a', 'b'])
+    expect(filterUnits(['a', 'b'], [])).toEqual(['a', 'b'])
+  })
+
+  it('filterUnits → intersection, drops non-members', () => {
+    expect(filterUnits(['a', 'b'], ['a', 'c'])).toEqual(['a'])
+    expect(filterUnits(['a'], ['x'])).toEqual([])
+  })
+
+  it('dedupeBySeries → keeps first per series_id, leaves null series alone', () => {
+    const events = [
+      ev({ id: '1', series_id: 's1' }),
+      ev({ id: '2', series_id: 's1' }),
+      ev({ id: '3', series_id: null }),
+      ev({ id: '4', series_id: 's2' }),
+      ev({ id: '5', series_id: null }),
+    ]
+    const out = dedupeBySeries(events).map((e) => e.id)
+    expect(out).toEqual(['1', '3', '4', '5'])
+  })
+})
+
+describe('UTF-8 escaping in VEVENT', () => {
+  it('escapes special chars in SUMMARY/DESCRIPTION/LOCATION', () => {
+    const cal = parseIcs(
+      wrap(
+        buildVEvent(
+          ev({
+            title: 'Dinner, 7pm; sharp',
+            description: 'Bring\nwine',
+            location_text: 'Home; back yard',
+          }),
+          DTSTAMP,
+          false,
+        ),
+      ),
+    )
+    const v = cal.children[0]
+    expect(getProp(v, 'SUMMARY')?.value).toBe('Dinner\\, 7pm\\; sharp')
+    expect(getProp(v, 'DESCRIPTION')?.value).toBe('Bring\\nwine')
+    expect(getProp(v, 'LOCATION')?.value).toBe('Home\\; back yard')
+  })
+})
