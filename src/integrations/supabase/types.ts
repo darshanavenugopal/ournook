@@ -14,6 +14,24 @@ export type Database = {
   }
   public: {
     Tables: {
+      calendar_feed_tokens: {
+        Row: {
+          created_at: string
+          token: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          token?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          token?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       events: {
         Row: {
           all_day: boolean
@@ -326,21 +344,18 @@ export type Database = {
       }
       profiles: {
         Row: {
-          calendar_feed_token: string
           created_at: string
           display_name: string | null
           email: string
           id: string
         }
         Insert: {
-          calendar_feed_token?: string
           created_at?: string
           display_name?: string | null
           email: string
           id: string
         }
         Update: {
-          calendar_feed_token?: string
           created_at?: string
           display_name?: string | null
           email?: string
@@ -520,6 +535,10 @@ export type Database = {
     Functions: {
       accept_invite: { Args: { _invite_id: string }; Returns: undefined }
       accept_invite_by_token: { Args: { _token: string }; Returns: string }
+      add_unit_member: {
+        Args: { _role?: string; _unit_id: string; _user_id: string }
+        Returns: undefined
+      }
       convert_list_item_to_task: {
         Args: { _due_at: string; _item_id: string }
         Returns: string
@@ -551,6 +570,7 @@ export type Database = {
       is_unit_member: { Args: { _unit_id: string }; Returns: boolean }
       is_unit_owner: { Args: { _unit_id: string }; Returns: boolean }
       materialize_due_expenses: { Args: never; Returns: number }
+      my_calendar_feed_token: { Args: never; Returns: string }
       next_occurrence: {
         Args: { _freq: string; _from: string; _interval: number }
         Returns: string
