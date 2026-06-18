@@ -1,45 +1,90 @@
-## Subtask 3 — Polish
+## Goal
+Add automated tests that parse the generated `.ics` output and verify VALARM, TZID/DATE handling, RRULE mapping, and the single-unit vs multi-unit behavior of the calendar feed.
 
-### 1. Per-unit feed selection
+## Approach
+The current route handler in `src/routes/api/public/calendar/$token/ics.ts` mixes pure ICS-building logic with Supabase I/O. To make it testable without a live DB or Worker runtime, split out the pure pieces, then test them directly with Vitest. Add a thin integration test that drives the handler with a mocked `supabaseAdmin`.
 
-**Route** `src/routes/api/public/calendar/$token/ics.ts`
-- Read optional `units` query param: `new URL(request.url).searchParams.get("units")`.
-- Parse as a comma-separated list of UUIDs; ignore malformed entries.
-- After loading the user's memberships, intersect with the requested list (so a stale link can never expose units the user no longer belongs to).
-- Empty / missing param → keep current behavior (all units, back-compatible).
-- Add `X-WR-CALNAME` value: when one unit is selected, use that unit's `name` (single extra query); otherwise keep "Nook".
+### 1. Refactor (no behavior change)
+Move pure helpers from `ics.ts` into a new file `src/routes/api/public/calendar/$token/ics-builder.ts`:
+- `toIcsUtc`, `toIcsDate`, `escapeIcs`, `foldLine`, `pad`
+- `buildRRule(e)`
+- `buildVEvent(e, dtstamp, alarm)`
+- `buildVCalendar({ calName, events, dtstamp, alarm })` — new helper that wraps the existing inline `BEGIN:VCALENDAR…END:VCALENDAR` assembly
+- `filterUnits(memberUnitIds, requestedUnits)` — pure version of the units-intersection logic
+- `dedupeBySeries(events)` — pure version of the `seenSeries` filter
+- Export `UUID_RE` and the `EventRow` type
 
-**UI** `src/components/subscribe-calendar-dialog.tsx`
-- Add a query for the user's units (`unit_members` join `units` for `id, name`) when dialog opens. Only show selector if the user has 2+ units.
-- Render a small checkbox list: "Include in this feed" with each unit name. Default: all checked.
-- Compute the URLs reactively: when all are checked, omit the param; otherwise append `?units=id1,id2`. webcal/https/Outlook deep link all rebuild from the same base.
-- Add tiny helper text: "Pick which nooks appear in this calendar feed."
+`ics.ts` re-imports these and keeps its handler shape identical.
 
-### 2. Default VALARM (15-minute reminder)
+### 2. Test infra
+- Add dev deps: `vitest`, `@vitest/ui` (optional skipped), and a minimal `vitest.config.ts` with the existing Vite `@` alias.
+- Add `"test": "vitest run"` to `package.json` scripts.
+- Tests live in `src/routes/api/public/calendar/$token/__tests__/`.
 
-**Route** — inside `buildVEvent`, append before `END:VEVENT`:
-- Timed events: a single VALARM with `TRIGGER:-PT15M`, `ACTION:DISPLAY`, `DESCRIPTION` echoing the event title.
-- All-day events: VALARM with `TRIGGER:-PT9H` relative to start (notifies at ~3pm the day before, the common Google default) — only when the row is all-day.
-- Add `?alarm=0` query param escape hatch on the feed route to disable VALARMs for users who'd rather rely on their calendar's own defaults. Default is on. Surface a checkbox "Add a 15-min reminder to events" in the dialog (default checked) that toggles this param.
+### 3. Unit tests — `ics-builder.test.ts`
+Use a tiny inline ICS parser (split on `\r\n`, unfold continuation lines starting with space, then group `BEGIN:`/`END:` blocks into objects keyed by property name with params). Assertions:
 
-### 3. TZID / all-day handling
+**VALARM**
+- Timed event with `alarm=true` → exactly one `VALARM` block, `ACTION=DISPLAY`, `TRIGGER=-PT15M`, `DESCRIPTION` matches title.
+- All-day event with `alarm=true` → `TRIGGER=-PT15H`.
+- `alarm=false` → no `VALARM` block emitted.
 
-Current code is already RFC 5545-correct and needs no behavioral change:
-- Timed events: emitted as UTC (`...Z`). Google/Apple/Outlook render in the viewer's local time — the right behavior since `events.starts_at` is `timestamptz` and we have no per-event source TZ stored.
-- All-day events: `DTSTART;VALUE=DATE:` + `DTEND;VALUE=DATE:` (exclusive, bumped by 1 day when start/end are the same date) — floating dates, no TZ. Already implemented.
+**TZID / DATE handling**
+- All-day event → `DTSTART` and `DTEND` carry `VALUE=DATE` param, values are 8-digit dates, no `TZID` param, no trailing `Z`, and `DTEND` is exclusive (start+1 day when single-day).
+- Multi-day all-day event → `DTEND` equals the stored end date (not bumped).
+- Timed event → `DTSTART`/`DTEND` end in `Z`, have no `TZID` or `VALUE` param, and round-trip to the original UTC instant.
 
-What's added for robustness:
-- Emit a `BEGIN:VTIMEZONE`/`END:VTIMEZONE` block only if we ever introduce non-UTC TZIDs in the future — **not** added now (would be dead bytes). Leave a one-line code comment in the route explaining why we deliberately keep UTC + DATE-only.
+**RRULE mapping**
+- `recurrence_freq=daily, interval=1` → `RRULE:FREQ=DAILY` (no `INTERVAL`).
+- `weekly, interval=2, count=10` → `FREQ=WEEKLY;INTERVAL=2;COUNT=10`.
+- `monthly, until=...` → `FREQ=MONTHLY;UNTIL=<UTC basic format>`, ends with `Z`.
+- `yearly` → `FREQ=YEARLY`.
+- No `recurrence_freq` → no `RRULE` line.
+- `count` wins over `until` when both are set.
 
-### Out of scope (per "optional, only if needed")
+**Escaping & folding**
+- Title with `, ; \ \n` → escaped correctly in `SUMMARY`.
+- Line >75 octets → folded with CRLF + leading space, and unfolds back to the original.
 
-- No VTIMEZONE block, no per-event timezone column migration.
-- No DST recurrence edge cases beyond what RRULE already handles.
-- No multi-calendar files or per-unit separate tokens — one token, one feed, filterable.
+**Calendar wrapper (`buildVCalendar`)**
+- Output contains `BEGIN:VCALENDAR`/`END:VCALENDAR`, `VERSION:2.0`, `PRODID`, `X-WR-CALNAME` reflecting passed name.
+- Zero events → valid empty calendar (no VEVENTs).
+- Multiple events → all appear, separated by CRLF.
 
-### Files touched
+**Pure filters**
+- `dedupeBySeries` keeps the first occurrence per `series_id`, leaves non-recurring events untouched.
+- `filterUnits(member, requested)` returns `member` when `requested` is null/empty, returns the intersection when provided, and drops requested ids not in `member`.
 
-- `src/routes/api/public/calendar/$token/ics.ts` — accept `units` and `alarm` query params, intersect with memberships, emit VALARM, adjust `X-WR-CALNAME` for single-unit feeds, add clarifying comment.
-- `src/components/subscribe-calendar-dialog.tsx` — fetch user's units, show per-unit checkboxes when >1, show VALARM toggle, rebuild URLs from current selections.
+### 4. Integration test — `ics-route.test.ts`
+Import the handler factory by extracting the `GET` handler body into an exported `handleIcsRequest({ request, params, deps })` function in `ics.ts` (deps = `{ getSupabaseAdmin }`), and re-wire the route to call it. Tests mock `deps.getSupabaseAdmin` with an in-memory fake that returns canned `profiles`, `unit_members`, `events`, and `units` rows. Cases:
 
-No DB migration. No new server function. No edge function. No cron.
+**Single-unit feed**
+- `?units=<id>` with a member of that one unit → response status 200, `Content-Type: text/calendar`, `X-WR-CALNAME` is `Nook — <unit name>`, only events from that unit appear.
+
+**Multi-unit feed (default)**
+- No `units` param, user belongs to two units → events from both units present, `X-WR-CALNAME:Nook` (generic).
+
+**Multi-unit with explicit filter**
+- `?units=a,b` where user only belongs to `a` → only `a`'s events present (b silently dropped).
+- `?units=<not-a-member>` → zero VEVENTs, still 200.
+
+**Auth/token**
+- Non-UUID token → 404.
+- Unknown token (no profile match) → 404.
+
+**Alarm toggle end-to-end**
+- `?alarm=0` → no `VALARM` in any VEVENT.
+
+### 5. Out of scope
+- No changes to the dialog component.
+- No DB migrations.
+- No VTIMEZONE blocks (kept floating UTC + DATE-only as documented in the source comment).
+- No mocking of Supabase network — only the injected `getSupabaseAdmin` dep is faked.
+
+## Files
+- `src/routes/api/public/calendar/$token/ics-builder.ts` (new)
+- `src/routes/api/public/calendar/$token/ics.ts` (refactor to import builders + export `handleIcsRequest`)
+- `src/routes/api/public/calendar/$token/__tests__/ics-builder.test.ts` (new)
+- `src/routes/api/public/calendar/$token/__tests__/ics-route.test.ts` (new)
+- `vitest.config.ts` (new)
+- `package.json` (add vitest dev dep + `test` script)
