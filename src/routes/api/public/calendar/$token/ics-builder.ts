@@ -91,7 +91,9 @@ export function buildVEvent(
   alarm: boolean,
 ): string {
   const lines: string[] = ['BEGIN:VEVENT']
-  const uid = `${e.series_id ?? e.id}@ournook.lovable.app`
+  // RFC 5545: UID must be globally unique per VEVENT. Use the event's UUID
+  // (not series_id) so every emitted VEVENT carries a distinct identifier.
+  const uid = `${e.id}@ournook.lovable.app`
   lines.push(`UID:${uid}`)
   lines.push(`DTSTAMP:${dtstamp}`)
 
@@ -143,13 +145,16 @@ export function buildVCalendar(opts: {
   alarm: boolean
 }): string {
   const { calName, events, dtstamp, alarm } = opts
-  return [
+  const header = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//Nook//Calendar Feed//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     `X-WR-CALNAME:${escapeIcs(calName)}`,
+  ].map(foldLine)
+  return [
+    ...header,
     ...events.map((e) => buildVEvent(e, dtstamp, alarm)),
     'END:VCALENDAR',
   ].join('\r\n')
