@@ -91,7 +91,9 @@ export function buildVEvent(
   alarm: boolean,
 ): string {
   const lines: string[] = ['BEGIN:VEVENT']
-  const uid = `${e.series_id ?? e.id}@ournook.lovable.app`
+  // RFC 5545: UID must be globally unique per VEVENT. Use the event's UUID
+  // (not series_id) so every emitted VEVENT carries a distinct identifier.
+  const uid = `${e.id}@ournook.lovable.app`
   lines.push(`UID:${uid}`)
   lines.push(`DTSTAMP:${dtstamp}`)
 
