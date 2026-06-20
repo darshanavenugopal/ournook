@@ -272,3 +272,68 @@ describe('UTF-8 escaping in VEVENT', () => {
     expect(getProp(v, 'LOCATION')?.value).toBe('Home\\; back yard')
   })
 })
+
+describe('RFC 5545 strict formatting', () => {
+  it('joins every line with CRLF and ends each physical line ≤75 chars', () => {
+    const longTitle = 'Z'.repeat(300)
+    const text = buildVCalendar({
+      calName: 'Nook — ' + 'Y'.repeat(120),
+      events: [
+        ev({ id: '11111111-1111-1111-1111-111111111111', title: longTitle }),
+        ev({
+          id: '22222222-2222-2222-2222-222222222222',
+          title: 'Short',
+          description: 'A'.repeat(200),
+        }),
+      ],
+      dtstamp: DTSTAMP,
+      alarm: true,
+    })
+    const physical = text.split('\r\n')
+    expect(text.includes('\r\n')).toBe(true)
+    expect(physical.length).toBeGreaterThan(1)
+    for (const line of physical) {
+      expect(line.includes('\n')).toBe(false)
+      expect(line.includes('\r')).toBe(false)
+      expect(line.length).toBeLessThanOrEqual(75)
+    }
+  })
+
+  it('emits strict UTC YYYYMMDDTHHMMSSZ for DTSTART/DTEND/DTSTAMP on timed events', () => {
+    const cal = parseIcs(
+      wrap(
+        buildVEvent(
+          ev({ starts_at: '2026-06-18T14:00:00Z', ends_at: '2026-06-18T15:30:00Z' }),
+          DTSTAMP,
+          false,
+        ),
+      ),
+    )
+    const v = cal.children[0]
+    const utc = /^\d{8}T\d{6}Z$/
+    expect(getProp(v, 'DTSTART')?.value).toMatch(utc)
+    expect(getProp(v, 'DTEND')?.value).toMatch(utc)
+    expect(getProp(v, 'DTSTAMP')?.value).toMatch(utc)
+  })
+
+  it('emits a unique UID per VEVENT even when events share a series_id', () => {
+    const text = buildVCalendar({
+      calName: 'Nook',
+      events: [
+        ev({ id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', series_id: null }),
+        ev({ id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', series_id: 's1' }),
+        ev({ id: 'cccccccc-cccc-cccc-cccc-cccccccccccc', series_id: 's2' }),
+      ],
+      dtstamp: DTSTAMP,
+      alarm: false,
+    })
+    const cal = parseIcs(text)
+    const uids = getChildren(cal, 'VEVENT').map((v) => getProp(v, 'UID')?.value)
+    expect(uids).toEqual([
+      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa@ournook.lovable.app',
+      'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb@ournook.lovable.app',
+      'cccccccc-cccc-cccc-cccc-cccccccccccc@ournook.lovable.app',
+    ])
+    expect(new Set(uids).size).toBe(3)
+  })
+})
