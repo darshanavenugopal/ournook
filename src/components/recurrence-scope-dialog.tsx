@@ -16,7 +16,7 @@ export function scopeDialogText(action: "edit" | "delete"): { title: string; con
 }
 
 export function RecurrenceScopeDialog({
-  open, onOpenChange, action, onConfirm, disabledScopes = [],
+  open, onOpenChange, action, onConfirm, disabledScopes = [], defaultScope = "this", note,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
@@ -24,12 +24,16 @@ export function RecurrenceScopeDialog({
   onConfirm: (scope: RecurrenceScope) => void;
   /** Choices that don't apply, such as "Only this" after changing the repeat. */
   disabledScopes?: RecurrenceScope[];
+  /** The choice picked when the dialog opens. */
+  defaultScope?: RecurrenceScope;
+  /** A line shown above the choices. */
+  note?: string;
 }) {
   const [scope, setScope] = useState<RecurrenceScope>("this");
   const thisDisabled = disabledScopes.includes("this");
   useEffect(() => {
-    if (open) setScope(thisDisabled ? "future" : "this");
-  }, [open, thisDisabled]);
+    if (open) setScope(thisDisabled && defaultScope === "this" ? "future" : defaultScope);
+  }, [open, thisDisabled, defaultScope]);
   const text = scopeDialogText(action);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -37,6 +41,7 @@ export function RecurrenceScopeDialog({
         <DialogHeader>
           <DialogTitle>{text.title}</DialogTitle>
         </DialogHeader>
+        {note && <p className="text-sm text-muted-foreground">{note}</p>}
         <RadioGroup value={scope} onValueChange={(v) => setScope(v as RecurrenceScope)} className="space-y-2">
           <div className="flex items-center gap-3">
             <RadioGroupItem value="this" id="scope-this" disabled={thisDisabled} />

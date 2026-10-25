@@ -78,3 +78,17 @@ export async function saveExpenseEdit(
     undo: async () => (await client.rpc("undo_expense_edit", { _undo: undoId })).error,
   };
 }
+
+/**
+ * Whether this is the only expense still showing for a repeat that keeps
+ * going. Deleting just it would leave the repeat with nothing on screen.
+ */
+export function isLastShowingOfRepeat(
+  rows: { id: string; series_id: string | null; is_template: boolean }[],
+  target: { id: string; series_id: string | null },
+): boolean {
+  if (!target.series_id) return false;
+  const inSeries = rows.filter((r) => r.series_id === target.series_id);
+  return inSeries.some((r) => r.is_template)
+    && inSeries.every((r) => r.is_template || r.id === target.id);
+}

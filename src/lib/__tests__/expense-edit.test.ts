@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { SERIES_SCOPE, saveExpenseEdit, type ExpenseBefore } from '../expense-edit'
+import { SERIES_SCOPE, isLastShowingOfRepeat, saveExpenseEdit, type ExpenseBefore } from '../expense-edit'
 
 // Records every call the save makes, and answers like Supabase would.
 function fakeClient(opts: { rpcError?: string } = {}) {
@@ -99,5 +99,29 @@ describe('SERIES_SCOPE', () => {
     )
     const accepted = sql.match(/_scope NOT IN \(([^)]*)\)/)![1].match(/'([^']+)'/g)!.map((s) => s.slice(1, -1))
     expect(accepted.sort()).toEqual(Object.values(SERIES_SCOPE).sort())
+  })
+})
+
+describe('isLastShowingOfRepeat', () => {
+  const tpl = { id: 't', series_id: 's', is_template: true }
+  const a = { id: 'a', series_id: 's', is_template: false }
+  const b = { id: 'b', series_id: 's', is_template: false }
+
+  it('is true for the only expense of a repeat that is still going', () => {
+    expect(isLastShowingOfRepeat([tpl, a], a)).toBe(true)
+  })
+
+  it('is false when other expenses of the repeat are showing', () => {
+    expect(isLastShowingOfRepeat([tpl, a, b], a)).toBe(false)
+  })
+
+  it('is false once the repeat itself has been stopped', () => {
+    expect(isLastShowingOfRepeat([a], a)).toBe(false)
+  })
+
+  it('ignores other repeats and one-off expenses', () => {
+    const other = { id: 'o', series_id: 'x', is_template: false }
+    expect(isLastShowingOfRepeat([tpl, a, other], a)).toBe(true)
+    expect(isLastShowingOfRepeat([other], { id: 'o', series_id: null })).toBe(false)
   })
 })
