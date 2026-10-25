@@ -583,6 +583,17 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      edit_expense_series: {
+        Args: {
+          _expense_date: string
+          _expense_id: string
+          _fields: Json
+          _rule: Json
+          _scope: string
+          _splits: Json
+        }
+        Returns: string
+      }
       invite_unit_names: {
         Args: never
         Returns: {
@@ -635,6 +646,7 @@ export type Database = {
         Args: { _series: string }
         Returns: undefined
       }
+      undo_expense_edit: { Args: { _undo: string }; Returns: undefined }
       update_reminders_future: {
         Args: { _all?: boolean; _from: string; _patch: Json; _series: string }
         Returns: number

@@ -239,6 +239,19 @@ function ExpensesPage() {
   const firstShown = visibleExpenses.length === 0 ? 0 : (currentPage - 1) * pageSize + 1;
   const lastShown = Math.min(currentPage * pageSize, visibleExpenses.length);
 
+  // The repeat the expense being edited belongs to, while it is set up.
+  const editSeries = useMemo<Recurrence | null>(() => {
+    const t = editTarget?.series_id
+      ? expenses.find((x) => x.is_template && x.series_id === editTarget.series_id)
+      : null;
+    return t ? {
+      freq: t.recurrence_freq as Recurrence["freq"],
+      interval: t.recurrence_interval,
+      count: t.recurrence_count,
+      until: t.recurrence_until,
+    } : null;
+  }, [editTarget, expenses]);
+
   const remove = async (e: Expense) => {
     if (e.series_id) { setScopeTarget(e); return; }
     const { error } = await supabase.rpc("soft_delete_expense", { _id: e.id });
@@ -627,6 +640,7 @@ function ExpensesPage() {
       <EditExpenseDialog
         unitId={unitId}
         expense={editTarget}
+        series={editSeries}
         members={members}
         categoryOptions={categoryOptions}
         onOpenChange={(o) => { if (!o) setEditTarget(null); }}

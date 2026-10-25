@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { needsScopeChoice, toDateInputValue } from '../recurrence'
+import { needsScopeChoice, sameRecurrence, toDateInputValue } from '../recurrence'
 
 describe('needsScopeChoice', () => {
   it('asks for a repeating row in a series', () => {
@@ -33,5 +33,28 @@ describe('toDateInputValue', () => {
 
   it('is empty when there is no end date', () => {
     expect(toDateInputValue(null)).toBe('')
+  })
+})
+
+describe('sameRecurrence', () => {
+  const monthly = { freq: 'monthly' as const, interval: 1, count: null, until: '2027-01-01T04:59:59+00:00' }
+
+  it('treats the same end date in another format as unchanged', () => {
+    expect(sameRecurrence(monthly, { ...monthly, until: '2027-01-01T04:59:59.000Z' })).toBe(true)
+  })
+
+  it('sees a new frequency, interval, count or end date', () => {
+    expect(sameRecurrence(monthly, { ...monthly, freq: 'weekly' })).toBe(false)
+    expect(sameRecurrence(monthly, { ...monthly, interval: 2 })).toBe(false)
+    expect(sameRecurrence(monthly, { ...monthly, count: 3, until: null })).toBe(false)
+    expect(sameRecurrence(monthly, { ...monthly, until: '2027-02-01T04:59:59Z' })).toBe(false)
+  })
+
+  it('sees turning the repeat off', () => {
+    expect(sameRecurrence(monthly, { ...monthly, freq: null })).toBe(false)
+  })
+
+  it('ignores leftover settings when neither repeats', () => {
+    expect(sameRecurrence({ ...monthly, freq: null }, { freq: null, interval: 3, count: 2, until: null })).toBe(true)
   })
 })
