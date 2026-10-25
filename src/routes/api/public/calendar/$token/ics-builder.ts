@@ -15,6 +15,7 @@ export type EventRow = {
   recurrence_until: string | null
   series_id: string | null
   created_at: string
+  deleted_at?: string | null
 }
 
 export const UUID_RE =

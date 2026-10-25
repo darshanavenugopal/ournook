@@ -9,25 +9,29 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as ResetPasswordRouteImport } from './routes/reset-password'
-import { Route as LoginRouteImport } from './routes/login'
-import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedAppIndexRouteImport } from './routes/_authenticated.app.index'
 import { Route as AuthenticatedAppAccountRouteImport } from './routes/_authenticated.app.account'
 import { Route as AuthenticatedAppUUnitIdRouteImport } from './routes/_authenticated.app.u.$unitId'
 import { Route as AuthenticatedAppUUnitIdIndexRouteImport } from './routes/_authenticated.app.u.$unitId.index'
-import { Route as ApiPublicCalendarTokenIcsRouteImport } from './routes/api/public/calendar/$token/ics'
-import { Route as AuthenticatedAppUUnitIdSettingsRouteImport } from './routes/_authenticated.app.u.$unitId.settings'
-import { Route as AuthenticatedAppUUnitIdRemindersRouteImport } from './routes/_authenticated.app.u.$unitId.reminders'
-import { Route as AuthenticatedAppUUnitIdMembersRouteImport } from './routes/_authenticated.app.u.$unitId.members'
-import { Route as AuthenticatedAppUUnitIdListsRouteImport } from './routes/_authenticated.app.u.$unitId.lists'
-import { Route as AuthenticatedAppUUnitIdExpensesRouteImport } from './routes/_authenticated.app.u.$unitId.expenses'
 import { Route as AuthenticatedAppUUnitIdCalendarRouteImport } from './routes/_authenticated.app.u.$unitId.calendar'
+import { Route as AuthenticatedAppUUnitIdExpensesRouteImport } from './routes/_authenticated.app.u.$unitId.expenses'
+import { Route as AuthenticatedAppUUnitIdListsRouteImport } from './routes/_authenticated.app.u.$unitId.lists'
+import { Route as AuthenticatedAppUUnitIdMembersRouteImport } from './routes/_authenticated.app.u.$unitId.members'
+import { Route as AuthenticatedAppUUnitIdRemindersRouteImport } from './routes/_authenticated.app.u.$unitId.reminders'
+import { Route as AuthenticatedAppUUnitIdSettingsRouteImport } from './routes/_authenticated.app.u.$unitId.settings'
+import { Route as ApiPublicCalendarTokenIcsRouteImport } from './routes/api/public/calendar/$token/ics'
 
-const ResetPasswordRoute = ResetPasswordRouteImport.update({
-  id: '/reset-password',
-  path: '/reset-password',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedRoute = AuthenticatedRouteImport.update({
+  id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -35,13 +39,9 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedRoute = AuthenticatedRouteImport.update({
-  id: '/_authenticated',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAppIndexRoute = AuthenticatedAppIndexRouteImport.update({
@@ -65,34 +65,10 @@ const AuthenticatedAppUUnitIdIndexRoute =
     path: '/',
     getParentRoute: () => AuthenticatedAppUUnitIdRoute,
   } as any)
-const ApiPublicCalendarTokenIcsRoute =
-  ApiPublicCalendarTokenIcsRouteImport.update({
-    id: '/api/public/calendar/$token/ics',
-    path: '/api/public/calendar/$token/ics',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const AuthenticatedAppUUnitIdSettingsRoute =
-  AuthenticatedAppUUnitIdSettingsRouteImport.update({
-    id: '/settings',
-    path: '/settings',
-    getParentRoute: () => AuthenticatedAppUUnitIdRoute,
-  } as any)
-const AuthenticatedAppUUnitIdRemindersRoute =
-  AuthenticatedAppUUnitIdRemindersRouteImport.update({
-    id: '/reminders',
-    path: '/reminders',
-    getParentRoute: () => AuthenticatedAppUUnitIdRoute,
-  } as any)
-const AuthenticatedAppUUnitIdMembersRoute =
-  AuthenticatedAppUUnitIdMembersRouteImport.update({
-    id: '/members',
-    path: '/members',
-    getParentRoute: () => AuthenticatedAppUUnitIdRoute,
-  } as any)
-const AuthenticatedAppUUnitIdListsRoute =
-  AuthenticatedAppUUnitIdListsRouteImport.update({
-    id: '/lists',
-    path: '/lists',
+const AuthenticatedAppUUnitIdCalendarRoute =
+  AuthenticatedAppUUnitIdCalendarRouteImport.update({
+    id: '/calendar',
+    path: '/calendar',
     getParentRoute: () => AuthenticatedAppUUnitIdRoute,
   } as any)
 const AuthenticatedAppUUnitIdExpensesRoute =
@@ -101,11 +77,35 @@ const AuthenticatedAppUUnitIdExpensesRoute =
     path: '/expenses',
     getParentRoute: () => AuthenticatedAppUUnitIdRoute,
   } as any)
-const AuthenticatedAppUUnitIdCalendarRoute =
-  AuthenticatedAppUUnitIdCalendarRouteImport.update({
-    id: '/calendar',
-    path: '/calendar',
+const AuthenticatedAppUUnitIdListsRoute =
+  AuthenticatedAppUUnitIdListsRouteImport.update({
+    id: '/lists',
+    path: '/lists',
     getParentRoute: () => AuthenticatedAppUUnitIdRoute,
+  } as any)
+const AuthenticatedAppUUnitIdMembersRoute =
+  AuthenticatedAppUUnitIdMembersRouteImport.update({
+    id: '/members',
+    path: '/members',
+    getParentRoute: () => AuthenticatedAppUUnitIdRoute,
+  } as any)
+const AuthenticatedAppUUnitIdRemindersRoute =
+  AuthenticatedAppUUnitIdRemindersRouteImport.update({
+    id: '/reminders',
+    path: '/reminders',
+    getParentRoute: () => AuthenticatedAppUUnitIdRoute,
+  } as any)
+const AuthenticatedAppUUnitIdSettingsRoute =
+  AuthenticatedAppUUnitIdSettingsRouteImport.update({
+    id: '/settings',
+    path: '/settings',
+    getParentRoute: () => AuthenticatedAppUUnitIdRoute,
+  } as any)
+const ApiPublicCalendarTokenIcsRoute =
+  ApiPublicCalendarTokenIcsRouteImport.update({
+    id: '/api/public/calendar/$token/ics',
+    path: '/api/public/calendar/$token/ics',
+    getParentRoute: () => rootRouteImport,
   } as any)
 
 export interface FileRoutesByFullPath {
@@ -218,18 +218,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/reset-password': {
-      id: '/reset-password'
-      path: '/reset-password'
-      fullPath: '/reset-password'
-      preLoaderRoute: typeof ResetPasswordRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/login': {
-      id: '/login'
-      path: '/login'
-      fullPath: '/login'
-      preLoaderRoute: typeof LoginRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated': {
@@ -239,11 +232,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/app/': {
@@ -274,39 +274,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppUUnitIdIndexRouteImport
       parentRoute: typeof AuthenticatedAppUUnitIdRoute
     }
-    '/api/public/calendar/$token/ics': {
-      id: '/api/public/calendar/$token/ics'
-      path: '/api/public/calendar/$token/ics'
-      fullPath: '/api/public/calendar/$token/ics'
-      preLoaderRoute: typeof ApiPublicCalendarTokenIcsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_authenticated/app/u/$unitId/settings': {
-      id: '/_authenticated/app/u/$unitId/settings'
-      path: '/settings'
-      fullPath: '/app/u/$unitId/settings'
-      preLoaderRoute: typeof AuthenticatedAppUUnitIdSettingsRouteImport
-      parentRoute: typeof AuthenticatedAppUUnitIdRoute
-    }
-    '/_authenticated/app/u/$unitId/reminders': {
-      id: '/_authenticated/app/u/$unitId/reminders'
-      path: '/reminders'
-      fullPath: '/app/u/$unitId/reminders'
-      preLoaderRoute: typeof AuthenticatedAppUUnitIdRemindersRouteImport
-      parentRoute: typeof AuthenticatedAppUUnitIdRoute
-    }
-    '/_authenticated/app/u/$unitId/members': {
-      id: '/_authenticated/app/u/$unitId/members'
-      path: '/members'
-      fullPath: '/app/u/$unitId/members'
-      preLoaderRoute: typeof AuthenticatedAppUUnitIdMembersRouteImport
-      parentRoute: typeof AuthenticatedAppUUnitIdRoute
-    }
-    '/_authenticated/app/u/$unitId/lists': {
-      id: '/_authenticated/app/u/$unitId/lists'
-      path: '/lists'
-      fullPath: '/app/u/$unitId/lists'
-      preLoaderRoute: typeof AuthenticatedAppUUnitIdListsRouteImport
+    '/_authenticated/app/u/$unitId/calendar': {
+      id: '/_authenticated/app/u/$unitId/calendar'
+      path: '/calendar'
+      fullPath: '/app/u/$unitId/calendar'
+      preLoaderRoute: typeof AuthenticatedAppUUnitIdCalendarRouteImport
       parentRoute: typeof AuthenticatedAppUUnitIdRoute
     }
     '/_authenticated/app/u/$unitId/expenses': {
@@ -316,12 +288,40 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppUUnitIdExpensesRouteImport
       parentRoute: typeof AuthenticatedAppUUnitIdRoute
     }
-    '/_authenticated/app/u/$unitId/calendar': {
-      id: '/_authenticated/app/u/$unitId/calendar'
-      path: '/calendar'
-      fullPath: '/app/u/$unitId/calendar'
-      preLoaderRoute: typeof AuthenticatedAppUUnitIdCalendarRouteImport
+    '/_authenticated/app/u/$unitId/lists': {
+      id: '/_authenticated/app/u/$unitId/lists'
+      path: '/lists'
+      fullPath: '/app/u/$unitId/lists'
+      preLoaderRoute: typeof AuthenticatedAppUUnitIdListsRouteImport
       parentRoute: typeof AuthenticatedAppUUnitIdRoute
+    }
+    '/_authenticated/app/u/$unitId/members': {
+      id: '/_authenticated/app/u/$unitId/members'
+      path: '/members'
+      fullPath: '/app/u/$unitId/members'
+      preLoaderRoute: typeof AuthenticatedAppUUnitIdMembersRouteImport
+      parentRoute: typeof AuthenticatedAppUUnitIdRoute
+    }
+    '/_authenticated/app/u/$unitId/reminders': {
+      id: '/_authenticated/app/u/$unitId/reminders'
+      path: '/reminders'
+      fullPath: '/app/u/$unitId/reminders'
+      preLoaderRoute: typeof AuthenticatedAppUUnitIdRemindersRouteImport
+      parentRoute: typeof AuthenticatedAppUUnitIdRoute
+    }
+    '/_authenticated/app/u/$unitId/settings': {
+      id: '/_authenticated/app/u/$unitId/settings'
+      path: '/settings'
+      fullPath: '/app/u/$unitId/settings'
+      preLoaderRoute: typeof AuthenticatedAppUUnitIdSettingsRouteImport
+      parentRoute: typeof AuthenticatedAppUUnitIdRoute
+    }
+    '/api/public/calendar/$token/ics': {
+      id: '/api/public/calendar/$token/ics'
+      path: '/api/public/calendar/$token/ics'
+      fullPath: '/api/public/calendar/$token/ics'
+      preLoaderRoute: typeof ApiPublicCalendarTokenIcsRouteImport
+      parentRoute: typeof rootRouteImport
     }
   }
 }
