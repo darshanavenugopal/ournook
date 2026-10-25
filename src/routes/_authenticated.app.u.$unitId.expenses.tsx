@@ -20,6 +20,7 @@ import { RecurrenceFields } from "@/components/recurrence-fields";
 import { RecurrenceScopeDialog, type RecurrenceScope } from "@/components/recurrence-scope-dialog";
 import { EMPTY_RECURRENCE, describeRecurrence, type Recurrence } from "@/lib/recurrence";
 import { ExportExpensesDialog } from "@/components/export-expenses-dialog";
+import { isLastShowingOfRepeat } from "@/lib/expense-edit";
 import { EditExpenseDialog } from "@/components/edit-expense-dialog";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -251,6 +252,8 @@ function ExpensesPage() {
       until: t.recurrence_until,
     } : null;
   }, [editTarget, expenses]);
+
+  const deletingLastShowing = !!scopeTarget && isLastShowingOfRepeat(expenses, scopeTarget);
 
   const remove = async (e: Expense) => {
     if (e.series_id) { setScopeTarget(e); return; }
@@ -635,6 +638,10 @@ function ExpensesPage() {
         open={!!scopeTarget}
         onOpenChange={(o) => { if (!o) setScopeTarget(null); }}
         action="delete"
+        defaultScope={deletingLastShowing ? "all" : "this"}
+        note={deletingLastShowing
+          ? "This is the only expense showing for this repeat. Deleting only this one keeps the repeat adding new expenses. Choose All occurrences to stop it."
+          : undefined}
         onConfirm={removeWithScope}
       />
       <EditExpenseDialog

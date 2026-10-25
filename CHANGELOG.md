@@ -2,6 +2,12 @@
 
 ## 2026-10-25
 
+### Changed: deleting the last expense of a repeat
+
+When you delete the only expense showing for a repeat, the delete box now explains that deleting
+only that one keeps the repeat adding new expenses. **All occurrences** is picked for you so the
+repeat stops. You can still choose **Only this occurrence** to skip just that one.
+
 ### Fixed: "Unknown scope" when editing a repeating expense
 
 Saving an edit with **This and following** failed with "Unknown scope". The app and the database
