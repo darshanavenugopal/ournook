@@ -19,7 +19,7 @@ import { PlacesAutocomplete, type PlaceValue } from "@/components/places-autocom
 import { eventToIcs, eventsToIcs, downloadIcs } from "@/lib/ics";
 import { RecurrenceFields } from "@/components/recurrence-fields";
 import { RecurrenceScopeDialog, type RecurrenceScope } from "@/components/recurrence-scope-dialog";
-import { EMPTY_RECURRENCE, describeRecurrence, expandOccurrences, truncateRule, tailRule, addStep, type Recurrence } from "@/lib/recurrence";
+import { EMPTY_RECURRENCE, describeRecurrence, expandOccurrences, truncateRule, tailRule, addStep, needsScopeChoice, type Recurrence } from "@/lib/recurrence";
 import { planDeleteFrom, planDeleteOneOff, type SeriesDeletePlan } from "@/lib/series-delete";
 import { EditTaskDialog, type Task } from "@/components/edit-task-dialog";
 import { SubscribeCalendarDialog } from "@/components/subscribe-calendar-dialog";
@@ -664,8 +664,10 @@ function EventDialog({
     const v = validate(); if (!v) return;
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) return;
-    // Show scope picker for recurring edits
-    if (editing && editing.series_id) {
+    // Show scope picker for recurring edits. An occurrence already edited on
+    // its own is a one-off row with no rule; the split-and-restart logic in
+    // saveWithScope would leave it in place and add a copy, so save it directly.
+    if (editing && needsScopeChoice(editing)) {
       setScopeOpen(true);
       return;
     }

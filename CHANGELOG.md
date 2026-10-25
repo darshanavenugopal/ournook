@@ -21,11 +21,13 @@ rest of the series. The feed now matches what you see in the app.
 Google refreshes subscribed calendars on its own schedule, often every 12 to 24 hours, so fixes
 can take a while to appear.
 
-### Fixed: deleting a repeat occurrence you'd already edited
+### Fixed: changing or deleting a repeat occurrence you'd already edited
 
-If you edited one occurrence of a repeating event on its own, deleting it afterwards didn't
-work. The app said it had updated the event, but the occurrence stayed on the calendar.
+If you edited one occurrence of a repeating event on its own, changing or deleting it again
+didn't work. Deleting left it on the calendar, and editing it added a second copy.
 
+- **Editing it again** now updates that occurrence in place. The app no longer asks which
+  occurrences to change, because the edit only ever applies to that one.
 - **"Only this occurrence"** now deletes an edited occurrence.
 - **"This and following"** now removes every later occurrence of the series, including ones you
   had edited on their own and the rest of a series that an earlier edit had split. Before, those
