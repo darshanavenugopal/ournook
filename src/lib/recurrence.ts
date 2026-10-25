@@ -27,6 +27,16 @@ export function describeRecurrence(r: Recurrence): string | null {
   return s;
 }
 
+/**
+ * ISO timestamp -> yyyy-mm-dd for a date input, in local time. The end date
+ * is saved as 23:59:59 local, which is already the next day in UTC west of
+ * Greenwich.
+ */
+export function toDateInputValue(iso: string | null): string {
+  if (!iso) return "";
+  return format(new Date(iso), "yyyy-MM-dd");
+}
+
 /** Add one recurrence step. */
 export function addStep(from: Date, freq: RecurrenceFreq, interval: number): Date {
   const d = new Date(from.getTime());

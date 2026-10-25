@@ -258,20 +258,29 @@ function ExpensesPage() {
 
   const removeWithScope = async (scope: RecurrenceScope) => {
     const e = scopeTarget; if (!e) return;
-    let err: { message: string } | null = null;
-    if (scope === "this") {
-      ({ error: err } = await supabase.rpc("soft_delete_expense", { _id: e.id }) as any);
-    } else if (scope === "future") {
-      ({ error: err } = await supabase.rpc("soft_delete_expenses_future", {
-        _series: e.series_id!, _from: e.created_at,
-      }) as any);
-    } else {
-      ({ error: err } = await supabase.rpc("soft_delete_series_expense", { _series: e.series_id! }) as any);
-    }
     setScopeTarget(null);
-    if (err) return toast.error(err.message);
+    let ids: string[] = [e.id];
+    if (scope === "this") {
+      const { error } = await supabase.rpc("soft_delete_expense", { _id: e.id });
+      if (error) return toast.error(error.message);
+    } else {
+      const { data, error } = scope === "future"
+        ? await supabase.rpc("soft_delete_expenses_future", { _series: e.series_id!, _from: e.expense_date })
+        : await supabase.rpc("soft_delete_series_expense", { _series: e.series_id! });
+      if (error) return toast.error(error.message);
+      ids = data ?? [];
+    }
     qc.invalidateQueries({ queryKey: ["expenses", unitId] });
-    toast(`Deleted recurring expense`);
+    toast(scope === "this" ? `Deleted "${e.description}"` : "Deleted recurring expense", {
+      action: {
+        label: "Undo",
+        onClick: async () => {
+          const { error: rErr } = await supabase.rpc("restore_expenses", { _ids: ids });
+          if (rErr) return toast.error(rErr.message);
+          qc.invalidateQueries({ queryKey: ["expenses", unitId] });
+        },
+      },
+    });
   };
 
 
@@ -668,47 +677,49 @@ function AddExpenseDialog({
 
     setSaving(true);
     try {
-      const isRecurring = !!recurrence.freq;
-      const seriesId = isRecurring ? crypto.randomUUID() : null;
       const splitRows = Object.entries(splits).filter(([, v]) => Number(v) > 0);
       const expenseDateIso = expenseDate.toISOString();
-
       const categoryValue = category === UNASSIGNED ? null : category;
+      let undo: () => PromiseLike<{ error: { message: string } | null }>;
 
-      if (isRecurring) {
-        const { data: tpl, error: tErr } = await supabase.from("expenses").insert({
+      if (recurrence.freq) {
+        // The series, its first expense and their splits are saved together.
+        const { data: seriesId, error } = await supabase.rpc("create_recurring_expense", {
+          _unit_id: unitId, _description: description.trim(), _amount: Number(amount),
+          _currency: currency, _category: categoryValue as string, _paid_by: paidBy,
+          _expense_date: expenseDateIso,
+          _freq: recurrence.freq, _interval: recurrence.interval,
+          _count: recurrence.count as number, _until: recurrence.until as string,
+          _splits: splitRows.map(([uid, pct]) => ({ user_id: uid, percentage: Number(pct) })),
+        });
+        if (error) return toast.error(error.message);
+        undo = () => supabase.rpc("soft_delete_series_expense", { _series: seriesId });
+      } else {
+        const { data: exp, error } = await supabase.from("expenses").insert({
           unit_id: unitId, description: description.trim(), amount: Number(amount),
           paid_by: paidBy, created_by: u.user.id, currency,
           category: categoryValue,
-          is_template: true, series_id: seriesId,
-          recurrence_freq: recurrence.freq, recurrence_interval: recurrence.interval,
-          recurrence_count: recurrence.count, recurrence_until: recurrence.until,
-          next_occurrence_at: new Date().toISOString(),
           expense_date: expenseDateIso,
         }).select().single();
-        if (tErr) return toast.error(tErr.message);
-        const { error: tsErr } = await supabase.from("expense_splits").insert(
-          splitRows.map(([uid, pct]) => ({
-            expense_id: tpl.id, unit_id: unitId, user_id: uid, percentage: Number(pct), is_template: true,
-          })),
-        );
-        if (tsErr) return toast.error(tsErr.message);
+
+        if (error) return toast.error(error.message);
+        const rows = splitRows.map(([uid, pct]) => ({
+          expense_id: exp.id, unit_id: unitId, user_id: uid, percentage: Number(pct),
+        }));
+        const { error: sErr } = await supabase.from("expense_splits").insert(rows);
+        if (sErr) return toast.error(sErr.message);
+        undo = () => supabase.rpc("soft_delete_expense", { _id: exp.id });
       }
-
-      const { data: exp, error } = await supabase.from("expenses").insert({
-        unit_id: unitId, description: description.trim(), amount: Number(amount),
-        paid_by: paidBy, created_by: u.user.id, currency,
-        category: categoryValue,
-        series_id: seriesId,
-        expense_date: expenseDateIso,
-      }).select().single();
-
-      if (error) return toast.error(error.message);
-      const rows = splitRows.map(([uid, pct]) => ({
-        expense_id: exp.id, unit_id: unitId, user_id: uid, percentage: Number(pct),
-      }));
-      const { error: sErr } = await supabase.from("expense_splits").insert(rows);
-      if (sErr) return toast.error(sErr.message);
+      toast(`Added "${description.trim()}"`, {
+        action: {
+          label: "Undo",
+          onClick: async () => {
+            const { error: uErr } = await undo();
+            if (uErr) return toast.error(uErr.message);
+            qc.invalidateQueries({ queryKey: ["expenses", unitId] });
+          },
+        },
+      });
       setOpen(false);
       setDescription(""); setAmount(""); setSplits({}); setRecurrence(EMPTY_RECURRENCE); setCategory(UNASSIGNED);
       qc.invalidateQueries({ queryKey: ["expenses", unitId] });
