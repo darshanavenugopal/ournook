@@ -7,6 +7,9 @@ import {
   escapeIcs,
   filterUnits,
   foldLine,
+  isValidTimeZone,
+  pickCalendarTimeZone,
+  toIcsLocal,
   type EventRow,
 } from '../ics-builder'
 import { getChildren, getProp, getProps, parseIcs } from './ics-parser'
@@ -348,5 +351,72 @@ describe('RFC 5545 strict formatting', () => {
       'cccccccc-cccc-cccc-cccc-cccccccccccc@ournook.lovable.app',
     ])
     expect(new Set(uids).size).toBe(3)
+  })
+})
+
+describe('time zones', () => {
+  it('toIcsLocal converts to wall-clock time, across DST', () => {
+    expect(toIcsLocal('2026-06-18T14:00:00Z', 'America/New_York')).toBe('20260618T100000')
+    expect(toIcsLocal('2026-12-18T14:00:00Z', 'America/New_York')).toBe('20261218T090000')
+    expect(toIcsLocal('2026-06-18T14:00:00Z', 'Asia/Kolkata')).toBe('20260618T193000')
+    expect(toIcsLocal('2026-06-18T00:30:00Z', 'Europe/London')).toBe('20260618T013000')
+  })
+
+  it('isValidTimeZone rejects junk', () => {
+    expect(isValidTimeZone('Europe/Paris')).toBe(true)
+    expect(isValidTimeZone('Not/AZone')).toBe(false)
+    expect(isValidTimeZone(null)).toBe(false)
+  })
+
+  it('recurring timed event with a zone → TZID local DTSTART/DTEND, UNTIL stays UTC', () => {
+    const cal = parseIcs(
+      wrap(
+        buildVEvent(
+          ev({ recurrence_freq: 'weekly', recurrence_until: '2026-12-31T00:00:00Z' }),
+          DTSTAMP,
+          false,
+          'Europe/Paris',
+        ),
+      ),
+    )
+    const v = cal.children[0]
+    expect(getProp(v, 'DTSTART')?.params.TZID).toBe('Europe/Paris')
+    expect(getProp(v, 'DTSTART')?.value).toBe('20260618T160000')
+    expect(getProp(v, 'DTEND')?.value).toBe('20260618T173000')
+    expect(getProp(v, 'RRULE')?.value).toBe('FREQ=WEEKLY;UNTIL=20261231T000000Z')
+  })
+
+  it('one-off timed event keeps UTC even with a zone', () => {
+    const cal = parseIcs(wrap(buildVEvent(ev(), DTSTAMP, false, 'Europe/Paris')))
+    const start = getProp(cal.children[0], 'DTSTART')!
+    expect(start.params.TZID).toBeUndefined()
+    expect(start.value).toBe('20260618T140000Z')
+  })
+
+  it('invalid zone falls back to UTC', () => {
+    const cal = parseIcs(
+      wrap(buildVEvent(ev({ recurrence_freq: 'daily' }), DTSTAMP, false, 'Bogus/Zone')),
+    )
+    expect(getProp(cal.children[0], 'DTSTART')?.value).toBe('20260618T140000Z')
+  })
+
+  it('buildVCalendar emits X-WR-TIMEZONE and uses per-unit zones for TZID', () => {
+    const text = buildVCalendar({
+      calName: 'Nook',
+      events: [ev({ id: 'a', unit_id: 'u2', recurrence_freq: 'weekly' })],
+      dtstamp: DTSTAMP,
+      alarm: false,
+      timeZone: 'Europe/Paris',
+      unitTimeZones: { u2: 'Asia/Tokyo' },
+    })
+    const cal = parseIcs(text)
+    expect(getProp(cal, 'X-WR-TIMEZONE')?.value).toBe('Europe/Paris')
+    expect(getProp(cal.children[0], 'DTSTART')?.params.TZID).toBe('Asia/Tokyo')
+  })
+
+  it('pickCalendarTimeZone picks the most common valid zone', () => {
+    expect(pickCalendarTimeZone(['Asia/Tokyo', 'Europe/Paris', 'Europe/Paris'])).toBe('Europe/Paris')
+    expect(pickCalendarTimeZone(['Bogus/Zone'])).toBeNull()
+    expect(pickCalendarTimeZone([])).toBeNull()
   })
 })

@@ -3,6 +3,7 @@ import {
   buildVCalendar,
   dedupeBySeries,
   filterUnits,
+  pickCalendarTimeZone,
   toIcsUtc,
   UUID_RE,
   type EventRow,
@@ -73,17 +74,22 @@ export async function handleIcsRequest(
   }
 
   let calName = 'Nook'
-  if (unitIds.length === 1) {
-    const { data: u } = await supabaseAdmin
+  const unitTimeZones: Record<string, string> = {}
+  if (unitIds.length > 0) {
+    const { data: units } = await supabaseAdmin
       .from('units')
-      .select('name')
-      .eq('id', unitIds[0])
-      .maybeSingle()
-    if (u?.name) calName = `Nook — ${u.name}`
+      .select('id, name, default_timezone')
+      .in('id', unitIds)
+    const rows = (units ?? []) as Array<{ id: string; name: string | null; default_timezone: string | null }>
+    for (const u of rows) {
+      if (u.default_timezone) unitTimeZones[u.id] = u.default_timezone
+    }
+    if (unitIds.length === 1 && rows[0]?.name) calName = `Nook — ${rows[0].name}`
   }
+  const timeZone = pickCalendarTimeZone(Object.values(unitTimeZones))
 
   const dtstamp = toIcsUtc(new Date().toISOString())
-  const body = buildVCalendar({ calName, events, dtstamp, alarm })
+  const body = buildVCalendar({ calName, events, dtstamp, alarm, timeZone, unitTimeZones })
 
   return new Response(body, {
     status: 200,
