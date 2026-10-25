@@ -6,7 +6,7 @@ import {
 import {
   RadioGroup, RadioGroupItem,
 } from "@/components/ui/radio-group";
-import type { Recurrence, RecurrenceFreq } from "@/lib/recurrence";
+import { toDateInputValue, type Recurrence, type RecurrenceFreq } from "@/lib/recurrence";
 
 type EndKind = "never" | "count" | "until";
 
@@ -14,12 +14,6 @@ function endKindOf(r: Recurrence): EndKind {
   if (r.count != null) return "count";
   if (r.until != null) return "until";
   return "never";
-}
-
-/** Convert ISO timestamp -> yyyy-mm-dd for date input */
-function isoToDate(iso: string | null): string {
-  if (!iso) return "";
-  return new Date(iso).toISOString().slice(0, 10);
 }
 
 export function RecurrenceFields({
@@ -98,7 +92,7 @@ export function RecurrenceFields({
               <span>On</span>
               <Input
                 type="date" className="w-40 h-7"
-                value={isoToDate(value.until)}
+                value={toDateInputValue(value.until)}
                 disabled={endKind !== "until"}
                 onChange={(e) => {
                   const d = e.target.value ? new Date(`${e.target.value}T23:59:59`).toISOString() : null;

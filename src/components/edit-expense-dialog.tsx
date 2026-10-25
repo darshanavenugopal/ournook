@@ -75,38 +75,60 @@ export function EditExpenseDialog({
 
   const total = Object.values(splits).reduce((a, b) => a + (Number(b) || 0), 0);
 
+  // Write a version of the expense and replace its splits.
+  const write = async (id: string, fields: {
+    description: string; amount: number; currency: string; category: string | null;
+    paid_by: string; expense_date: string;
+  }, splitRows: Split[]) => {
+    const { error: uErr } = await supabase.from("expenses").update(fields).eq("id", id);
+    if (uErr) return uErr;
+    const { error: dErr } = await supabase.from("expense_splits").delete().eq("expense_id", id);
+    if (dErr) return dErr;
+    const { error: iErr } = await supabase.from("expense_splits").insert(
+      splitRows.map((s) => ({ expense_id: id, unit_id: unitId, user_id: s.user_id, percentage: s.percentage })),
+    );
+    return iErr;
+  };
+
   const save = async () => {
     if (!expense) return;
     if (!description.trim() || !amount || !paidBy) return;
     if (Math.abs(total - 100) > 0.5) return toast.error("Splits must add up to 100%.");
     setSaving(true);
 
-    const { error: uErr } = await supabase.from("expenses").update({
+    const before = expense;
+    const err = await write(expense.id, {
       description: description.trim(),
       amount: Number(amount),
       currency,
       category: category === UNASSIGNED ? null : category,
       paid_by: paidBy,
       expense_date: expenseDate.toISOString(),
-    }).eq("id", expense.id);
-    if (uErr) { setSaving(false); return toast.error(uErr.message); }
-
-    const { error: dErr } = await supabase.from("expense_splits")
-      .delete().eq("expense_id", expense.id);
-    if (dErr) { setSaving(false); return toast.error(dErr.message); }
-
-    const rows = Object.entries(splits)
+    }, Object.entries(splits)
       .filter(([, v]) => Number(v) > 0)
-      .map(([uid, pct]) => ({
-        expense_id: expense.id, unit_id: unitId, user_id: uid, percentage: Number(pct),
-      }));
-    const { error: iErr } = await supabase.from("expense_splits").insert(rows);
-    if (iErr) { setSaving(false); return toast.error(iErr.message); }
-
+      .map(([uid, pct]) => ({ user_id: uid, percentage: Number(pct) })));
     setSaving(false);
+    if (err) return toast.error(err.message);
+
     onOpenChange(false);
     qc.invalidateQueries({ queryKey: ["expenses", unitId] });
-    toast.success("Expense updated");
+    toast.success("Expense updated", {
+      action: {
+        label: "Undo",
+        onClick: async () => {
+          const uErr = await write(before.id, {
+            description: before.description,
+            amount: before.amount,
+            currency: before.currency,
+            category: before.category,
+            paid_by: before.paid_by,
+            expense_date: before.expense_date,
+          }, before.expense_splits);
+          if (uErr) return toast.error(uErr.message);
+          qc.invalidateQueries({ queryKey: ["expenses", unitId] });
+        },
+      },
+    });
   };
 
   return (

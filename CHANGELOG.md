@@ -2,6 +2,23 @@
 
 ## 2026-10-25
 
+### Fixed: repeating expenses
+
+- **No more double first expense.** Saving a repeating expense used to add the first one twice,
+  and the copy counted toward "Ends after N times", so a 3-month repeat stopped a month early.
+  Existing copies of this kind are removed (they can still be restored).
+- **Repeats follow the date you pick**, in your nook's time zone. A monthly expense on the 31st
+  now lands on the last day of shorter months and goes back to the 31st after, instead of
+  sliding to the 28th for good. If the date you pick is in the past, the missed repeats are
+  added straight away.
+- **Repeats keep their category.** Existing repeats get their series' category back.
+- **Repeats show up on their day.** Before, a repeat could appear up to a day late.
+- **"This and following" deletes** go by the expense date you see, and no longer leave a copy
+  behind.
+- **Undo** now works after deleting a repeating expense (any of the three choices), and after
+  adding or editing any expense.
+- **The "Ends on" date** no longer shows a day late when you reopen it in time zones west of UTC.
+
 ### Fixed: editing a repeating event no longer leaves copies behind
 
 Repeating events now follow the usual calendar rules when you edit them. Each occurrence keeps its
