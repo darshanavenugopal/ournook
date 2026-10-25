@@ -21,6 +21,16 @@ rest of the series. The feed now matches what you see in the app.
 Google refreshes subscribed calendars on its own schedule, often every 12 to 24 hours, so fixes
 can take a while to appear.
 
+### Fixed: deleting a repeat occurrence you'd already edited
+
+If you edited one occurrence of a repeating event on its own, deleting it afterwards didn't
+work. The app said it had updated the event, but the occurrence stayed on the calendar.
+
+- **"Only this occurrence"** now deletes an edited occurrence.
+- **"This and following"** now removes every later occurrence of the series, including ones you
+  had edited on their own and the rest of a series that an earlier edit had split. Before, those
+  stayed on the calendar.
+
 ### Fixed: calendar feed now follows your nook's time zone
 
 The subscribed calendar used to be labelled UTC, and repeating events could slip by an hour when

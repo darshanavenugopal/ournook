@@ -20,6 +20,7 @@ import { eventToIcs, eventsToIcs, downloadIcs } from "@/lib/ics";
 import { RecurrenceFields } from "@/components/recurrence-fields";
 import { RecurrenceScopeDialog, type RecurrenceScope } from "@/components/recurrence-scope-dialog";
 import { EMPTY_RECURRENCE, describeRecurrence, expandOccurrences, truncateRule, tailRule, addStep, type Recurrence } from "@/lib/recurrence";
+import { planDeleteFrom, planDeleteOneOff, type SeriesDeletePlan } from "@/lib/series-delete";
 import { EditTaskDialog, type Task } from "@/components/edit-task-dialog";
 import { SubscribeCalendarDialog } from "@/components/subscribe-calendar-dialog";
 import "react-big-calendar/lib/css/react-big-calendar.css";
@@ -239,40 +240,59 @@ function CalendarPage() {
     const t = deleteTarget; if (!t) return;
     setDeleteTarget(null);
     const { event: e, index, start } = t;
+    const applyPlan = async (plan: SeriesDeletePlan) => {
+      for (const { id, patch } of plan.truncate) {
+        const { error } = await supabase.from("events").update(patch).eq("id", id);
+        if (error) return error;
+      }
+      for (const id of plan.softDelete) {
+        const { error } = await supabase.rpc("soft_delete_event", { _id: id });
+        if (error) return error;
+      }
+      return null;
+    };
     if (scope === "all") {
       const { error } = await supabase.rpc("soft_delete_series_event", { _series: e.series_id! });
       if (error) return toast.error(error.message);
+    } else if (scope === "future") {
+      // Every row of the series from this occurrence on, including one-offs
+      // and segments split off by earlier edits.
+      const siblings = events.filter((x) => x.series_id === e.series_id);
+      const err = await applyPlan(planDeleteFrom(siblings, start));
+      if (err) return toast.error(err.message);
+    } else if (!e.recurrence_freq) {
+      // An occurrence edited on its own is a one-off row; truncating its
+      // (absent) rule does nothing, so delete the row itself.
+      const err = await applyPlan(planDeleteOneOff(e));
+      if (err) return toast.error(err.message);
     } else {
       // Truncate original to end before this occurrence
       const trunc = truncateRule(rec(e), index, start);
       const { error: uErr } = await supabase.from("events").update(trunc).eq("id", e.id);
       if (uErr) return toast.error(uErr.message);
 
-      if (scope === "this") {
-        // Create a new tail template starting at next occurrence
-        const r = rec(e);
-        if (r.freq) {
-          const nextStart = addStep(start, r.freq, r.interval);
-          const tail = tailRule(r, index + 1);
-          if ((tail.recurrence_count ?? 1) > 0) {
-            const duration = new Date(e.ends_at).getTime() - new Date(e.starts_at).getTime();
-            const { data: u } = await supabase.auth.getUser();
-            await supabase.from("events").insert({
-              unit_id: unitId, created_by: u.user!.id,
-              title: e.title, description: e.description,
-              location_text: e.location_text, location_place_id: e.location_place_id,
-              location_lat: e.location_lat, location_lng: e.location_lng,
-              all_day: e.all_day,
-              starts_at: nextStart.toISOString(),
-              ends_at: new Date(nextStart.getTime() + duration).toISOString(),
-              recurrence_freq: r.freq, recurrence_interval: r.interval,
-              recurrence_count: tail.recurrence_count, recurrence_until: tail.recurrence_until,
-              series_id: e.series_id,
-            });
-          }
+      // Create a new tail template starting at next occurrence
+      const r = rec(e);
+      if (r.freq) {
+        const nextStart = addStep(start, r.freq, r.interval);
+        const tail = tailRule(r, index + 1);
+        if ((tail.recurrence_count ?? 1) > 0) {
+          const duration = new Date(e.ends_at).getTime() - new Date(e.starts_at).getTime();
+          const { data: u } = await supabase.auth.getUser();
+          await supabase.from("events").insert({
+            unit_id: unitId, created_by: u.user!.id,
+            title: e.title, description: e.description,
+            location_text: e.location_text, location_place_id: e.location_place_id,
+            location_lat: e.location_lat, location_lng: e.location_lng,
+            all_day: e.all_day,
+            starts_at: nextStart.toISOString(),
+            ends_at: new Date(nextStart.getTime() + duration).toISOString(),
+            recurrence_freq: r.freq, recurrence_interval: r.interval,
+            recurrence_count: tail.recurrence_count, recurrence_until: tail.recurrence_until,
+            series_id: e.series_id,
+          });
         }
       }
-      // "future": original truncated, no tail.
     }
     qc.invalidateQueries({ queryKey: ["events", unitId] });
     toast("Updated recurring event");
