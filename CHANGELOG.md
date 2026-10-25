@@ -2,6 +2,12 @@
 
 ## 2026-10-25
 
+### Fixed: the button that saves a repeating edit now says Save
+
+After you choose "Only this occurrence", "This and following" or "All occurrences" when editing,
+the button that saves your change now says **Save** instead of **Edit**. It saves the change
+straight away, as before. The same goes for repeating events and tasks.
+
 ### New: edit a repeating expense
 
 Editing an expense that repeats now asks which ones to change, like repeating events do.
