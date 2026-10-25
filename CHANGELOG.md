@@ -2,6 +2,19 @@
 
 ## 2026-10-25
 
+### Fixed: calendar List view opens at today
+
+The List view used to start at 1 January of last year, oldest first, so you had to page through
+months of old events to reach this week. Repeating events also showed the date the series began
+instead of the date of that repeat.
+
+- **The list starts at today.** It shows what's coming up, soonest first, for the next 6 months.
+- **Items are grouped by day**, with "Today", "Tomorrow" and the date as headings.
+- **Past events are one tap away.** Use **Show past** to see earlier items, most recent first, and
+  **Back to upcoming** to return. This replaces the old "Oldest first / Newest first" button.
+- **Each repeat shows its own date and time.** A weekly Monday dinner now shows next Monday, not
+  the Monday it was first created. Events that run past midnight show the end day too.
+
 ### Fixed: calendar feed now follows your nook's time zone
 
 The subscribed calendar used to be labelled UTC, and repeating events could slip by an hour when
