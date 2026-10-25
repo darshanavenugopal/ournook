@@ -107,6 +107,44 @@ export type Database = {
         }
         Relationships: []
       }
+      expense_edit_undos: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          new_series: string | null
+          rows: Json
+          splits: Json
+          unit_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          new_series?: string | null
+          rows: Json
+          splits: Json
+          unit_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          new_series?: string | null
+          rows?: Json
+          splits?: Json
+          unit_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "expense_edit_undos_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       expense_splits: {
         Row: {
           expense_id: string
@@ -583,6 +621,17 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      edit_expense_series: {
+        Args: {
+          _expense_date: string
+          _expense_id: string
+          _fields: Json
+          _rule: Json
+          _scope: string
+          _splits: Json
+        }
+        Returns: string
+      }
       expense_occurrence_at: {
         Args: {
           _freq: string
@@ -645,6 +694,7 @@ export type Database = {
         Args: { _series: string }
         Returns: undefined
       }
+      undo_expense_edit: { Args: { _undo: string }; Returns: undefined }
       update_reminders_future: {
         Args: { _all?: boolean; _from: string; _patch: Json; _series: string }
         Returns: number
