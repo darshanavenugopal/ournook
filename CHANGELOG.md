@@ -2,6 +2,13 @@
 
 ## 2026-10-25
 
+### Fixed: long forms no longer run off the screen
+
+The edit expense form had grown taller than many laptop screens. Its top and the **Save changes**
+button were cut off with no way to scroll, so you couldn't reach the "This and following" choice
+that appears after saving. Forms now scroll inside the window when they don't fit. This applies
+to every pop-up form, including adding an expense, events and tasks.
+
 ### Fixed: the button that saves a repeating edit now says Save
 
 After you choose "Only this occurrence", "This and following" or "All occurrences" when editing,
