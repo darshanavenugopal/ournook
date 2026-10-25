@@ -2,6 +2,11 @@
 
 ## 2026-10-25
 
+### Fixed: "Unknown scope" when editing a repeating expense
+
+Saving an edit with **This and following** failed with "Unknown scope". The app and the database
+used different names for that choice. It now saves, and Undo puts the series back.
+
 ### Fixed: long forms no longer run off the screen
 
 The edit expense form had grown taller than many laptop screens. Its top and the **Save changes**

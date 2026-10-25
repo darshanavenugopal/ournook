@@ -6,6 +6,9 @@ export type EditScope = "this" | "future" | "all";
 type Split = { user_id: string; percentage: number };
 type DbError = { message: string } | null;
 
+/** What edit_expense_series calls each scope. The dialog says "future" for "This and following". */
+export const SERIES_SCOPE = { future: "following", all: "all" } as const;
+
 export type ExpenseFields = {
   description: string; amount: number; currency: string; category: string | null; paid_by: string;
 };
@@ -63,7 +66,7 @@ export async function saveExpenseEdit(
   // The series and the chosen occurrences change together in the database.
   const { data: undoId, error } = await client.rpc("edit_expense_series", {
     _expense_id: expense.id,
-    _scope: scope,
+    _scope: SERIES_SCOPE[scope],
     _fields: fields,
     _splits: splits,
     _rule: rule,
