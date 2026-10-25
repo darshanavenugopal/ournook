@@ -26,8 +26,38 @@ function pad(n: number) {
 
 // Timed events are emitted as UTC (`...Z`) and rendered in the viewer's local
 // time by every major calendar app. All-day events use floating DATE values.
-// We deliberately do not emit a VTIMEZONE block because events.starts_at is a
-// `timestamptz` with no source-TZ column — UTC + DATE-only is RFC 5545 correct.
+// Recurring timed events are the exception: when the nook has a time zone they
+// are emitted with `TZID=<IANA zone>` so each occurrence keeps the same local
+// time across daylight-saving changes (a UTC DTSTART would drift by an hour).
+// We emit IANA TZIDs without a VTIMEZONE block; Google, Apple and Outlook all
+// resolve IANA names themselves.
+export function isValidTimeZone(tz: string | null | undefined): tz is string {
+  if (!tz) return false
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz })
+    return true
+  } catch {
+    return false
+  }
+}
+
+// Wall-clock time of `iso` in `tz`, as an ICS local DATE-TIME (no `Z`).
+export function toIcsLocal(iso: string, tz: string): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: tz,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(iso))
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '00'
+  const hour = get('hour') === '24' ? '00' : get('hour')
+  return `${get('year')}${get('month')}${get('day')}T${hour}${get('minute')}${get('second')}`
+}
+
 export function toIcsUtc(iso: string): string {
   const d = new Date(iso)
   return (
@@ -102,6 +132,7 @@ export function buildVEvent(
   e: EventRow,
   dtstamp: string,
   alarm: boolean,
+  timeZone: string | null = null,
 ): string {
   const lines: string[] = ['BEGIN:VEVENT']
   // RFC 5545: UID must be globally unique per VEVENT. Use the event's UUID
@@ -124,6 +155,9 @@ export function buildVEvent(
     } else {
       lines.push(`DTEND;VALUE=DATE:${toIcsDate(e.ends_at)}`)
     }
+  } else if (e.recurrence_freq && isValidTimeZone(timeZone) && timeZone !== 'UTC') {
+    lines.push(`DTSTART;TZID=${timeZone}:${toIcsLocal(e.starts_at, timeZone)}`)
+    lines.push(`DTEND;TZID=${timeZone}:${toIcsLocal(e.ends_at, timeZone)}`)
   } else {
     lines.push(`DTSTART:${toIcsUtc(e.starts_at)}`)
     lines.push(`DTEND:${toIcsUtc(e.ends_at)}`)
@@ -156,8 +190,12 @@ export function buildVCalendar(opts: {
   events: EventRow[]
   dtstamp: string
   alarm: boolean
+  // Calendar-level zone (X-WR-TIMEZONE); Google shows it as the calendar's zone.
+  timeZone?: string | null
+  // Per-unit zones, used for each event's TZID. Falls back to `timeZone`.
+  unitTimeZones?: Record<string, string>
 }): string {
-  const { calName, events, dtstamp, alarm } = opts
+  const { calName, events, dtstamp, alarm, timeZone = null, unitTimeZones = {} } = opts
   const header = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -165,10 +203,13 @@ export function buildVCalendar(opts: {
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     `X-WR-CALNAME:${escapeIcs(calName)}`,
+    ...(isValidTimeZone(timeZone) ? [`X-WR-TIMEZONE:${timeZone}`] : []),
   ].map(foldLine)
   return [
     ...header,
-    ...events.map((e) => buildVEvent(e, dtstamp, alarm)),
+    ...events.map((e) =>
+      buildVEvent(e, dtstamp, alarm, unitTimeZones[e.unit_id] ?? timeZone),
+    ),
     'END:VCALENDAR',
   ].join('\r\n') + '\r\n'
 }
@@ -180,6 +221,23 @@ export function filterUnits(
   if (!requestedUnits || requestedUnits.length === 0) return memberUnitIds
   const allowed = new Set(memberUnitIds)
   return requestedUnits.filter((id) => allowed.has(id))
+}
+
+// The zone most of the feed's units use, for the calendar-level label.
+export function pickCalendarTimeZone(zones: string[]): string | null {
+  const counts = new Map<string, number>()
+  for (const z of zones) {
+    if (isValidTimeZone(z)) counts.set(z, (counts.get(z) ?? 0) + 1)
+  }
+  let best: string | null = null
+  let bestCount = 0
+  for (const [z, n] of counts) {
+    if (n > bestCount) {
+      best = z
+      bestCount = n
+    }
+  }
+  return best
 }
 
 export function dedupeBySeries(events: EventRow[]): EventRow[] {

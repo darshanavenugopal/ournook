@@ -38,7 +38,7 @@ type Fixture = {
   profileToken?: string
   memberships: { unit_id: string }[]
   events: ReturnType<typeof ev>[]
-  units: { id: string; name: string }[]
+  units: { id: string; name: string; default_timezone?: string }[]
 }
 
 function makeDeps(f: Fixture): IcsDeps {
@@ -82,6 +82,10 @@ function makeDeps(f: Fixture): IcsDeps {
             // For non-.maybeSingle() awaits (unit_members + events list)
             if (table === 'unit_members') {
               resolve({ data: f.memberships, error: null })
+            } else if (table === 'units') {
+              const inFilter = state.filters.find((x: any) => x[0] === 'in')
+              const ids: string[] = inFilter ? inFilter[2] : []
+              resolve({ data: f.units.filter((u) => ids.includes(u.id)), error: null })
             } else if (table === 'events') {
               const inFilter = state.filters.find((x: any) => x[0] === 'in')
               const ids: string[] = inFilter ? inFilter[2] : []
@@ -263,5 +267,47 @@ describe('handleIcsRequest', () => {
     expect(getProp(getChildren(cal, 'VEVENT')[0], 'RRULE')?.value).toBe(
       'FREQ=WEEKLY;INTERVAL=2;COUNT=10',
     )
+  })
+
+  it('uses the unit default time zone: X-WR-TIMEZONE and TZID on recurring events', async () => {
+    const res = await handleIcsRequest(
+      req(TOKEN, `?units=${UNIT_A}`),
+      makeDeps({
+        memberships: [{ unit_id: UNIT_A }],
+        events: [
+          ev({ id: 'once', starts_at: '2026-06-18T14:00:00Z', ends_at: '2026-06-18T15:00:00Z' }),
+          ev({
+            id: 'weekly',
+            starts_at: '2026-06-18T14:00:00Z',
+            ends_at: '2026-06-18T15:00:00Z',
+            recurrence_freq: 'weekly',
+          }),
+        ],
+        units: [{ id: UNIT_A, name: 'Home', default_timezone: 'America/New_York' }],
+      }),
+    )
+    const cal = parseIcs(await res.text())
+    expect(getProp(cal, 'X-WR-TIMEZONE')?.value).toBe('America/New_York')
+    const [once, weekly] = getChildren(cal, 'VEVENT')
+    expect(getProp(once, 'DTSTART')?.value).toBe('20260618T140000Z')
+    const start = getProp(weekly, 'DTSTART')!
+    expect(start.params.TZID).toBe('America/New_York')
+    expect(start.value).toBe('20260618T100000')
+  })
+
+  it('unit time zone UTC → no TZID, X-WR-TIMEZONE UTC', async () => {
+    const res = await handleIcsRequest(
+      req(TOKEN, `?units=${UNIT_A}`),
+      makeDeps({
+        memberships: [{ unit_id: UNIT_A }],
+        events: [ev({ id: 'weekly', recurrence_freq: 'weekly' })],
+        units: [{ id: UNIT_A, name: 'Home', default_timezone: 'UTC' }],
+      }),
+    )
+    const cal = parseIcs(await res.text())
+    expect(getProp(cal, 'X-WR-TIMEZONE')?.value).toBe('UTC')
+    const start = getProp(getChildren(cal, 'VEVENT')[0], 'DTSTART')!
+    expect(start.params.TZID).toBeUndefined()
+    expect(start.value).toBe('20260618T140000Z')
   })
 })
