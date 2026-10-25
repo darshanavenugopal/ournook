@@ -7,8 +7,7 @@
 Repeating events now follow the usual calendar rules when you edit them. Each occurrence keeps its
 own date, and an edit changes only the occurrences you picked, without leaving extra copies.
 
-- **"Only this occurrence"** changes just that date. Editing an occurrence you had already
-  edited on its own now updates it, instead of adding a second copy on the same day.
+- **"Only this occurrence"** changes just that date.
 - **"This and following"** replaces every later occurrence, including ones you had edited on
   their own. Before, those stayed alongside the new times, so later dates showed the event twice.
   If you leave the end of the repeat alone, the series still ends where it did.
