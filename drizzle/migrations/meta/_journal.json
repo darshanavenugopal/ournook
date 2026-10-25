@@ -8,6 +8,20 @@
       "when": 1792918966830,
       "tag": "0000_reminder_next_occurrence_once",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1792920049105,
+      "tag": "0001_recurring_expense_fixes",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1792920084545,
+      "tag": "0002_edit_recurring_expense",
+      "breakpoints": true
     }
   ]
 }
