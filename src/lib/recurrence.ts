@@ -37,6 +37,14 @@ export function toDateInputValue(iso: string | null): string {
   return format(new Date(iso), "yyyy-MM-dd");
 }
 
+/** Whether two repeat rules are the same (end dates compared as moments). */
+export function sameRecurrence(a: Recurrence, b: Recurrence): boolean {
+  if (a.freq !== b.freq) return false;
+  if (!a.freq) return true;
+  const time = (iso: string | null) => (iso ? new Date(iso).getTime() : null);
+  return a.interval === b.interval && a.count === b.count && time(a.until) === time(b.until);
+}
+
 /** Add one recurrence step. */
 export function addStep(from: Date, freq: RecurrenceFreq, interval: number): Date {
   const d = new Date(from.getTime());

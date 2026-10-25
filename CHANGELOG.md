@@ -2,6 +2,21 @@
 
 ## 2026-10-25
 
+### New: edit a repeating expense
+
+Editing an expense that repeats now asks which ones to change, like repeating events do.
+
+- **"Only this occurrence"** changes just that expense, as before.
+- **"This and following"** changes that expense, the later ones and the ones still to come. The
+  earlier ones stay as they were.
+- **"All occurrences"** changes every expense in the series, past and future, and each keeps its
+  own date. A new date moves the whole series.
+- **Repeat settings** (how often, and when it ends) can now be changed in Edit. New settings
+  replace the expenses you picked with the new dates, and any missed dates up to today are
+  added. Picking "Never" stops the repeat: with "This and following" the chosen expense becomes
+  the last one, and with "All occurrences" the expenses so far are kept.
+- **Undo** after any of these puts the whole series back.
+
 ### Fixed: repeating expenses
 
 - **No more double first expense.** Saving a repeating expense used to add the first one twice,
