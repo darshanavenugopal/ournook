@@ -20,6 +20,7 @@ import { TOP_CURRENCIES, REST_CURRENCIES } from "@/lib/currencies";
 import { RecurrenceFields } from "@/components/recurrence-fields";
 import { RecurrenceScopeDialog, type RecurrenceScope } from "@/components/recurrence-scope-dialog";
 import { EMPTY_RECURRENCE, sameRecurrence, type Recurrence } from "@/lib/recurrence";
+import { saveExpenseEdit } from "@/lib/expense-edit";
 
 type Profile = { id: string; display_name: string | null; email: string };
 type Member = { user_id: string; profile: Profile | null };
@@ -84,21 +85,6 @@ export function EditExpenseDialog({
 
   const total = Object.values(splits).reduce((a, b) => a + (Number(b) || 0), 0);
 
-  // Write a version of the expense and replace its splits.
-  const write = async (id: string, fields: {
-    description: string; amount: number; currency: string; category: string | null;
-    paid_by: string; expense_date: string;
-  }, splitRows: Split[]) => {
-    const { error: uErr } = await supabase.from("expenses").update(fields).eq("id", id);
-    if (uErr) return uErr;
-    const { error: dErr } = await supabase.from("expense_splits").delete().eq("expense_id", id);
-    if (dErr) return dErr;
-    const { error: iErr } = await supabase.from("expense_splits").insert(
-      splitRows.map((s) => ({ expense_id: id, unit_id: unitId, user_id: s.user_id, percentage: s.percentage })),
-    );
-    return iErr;
-  };
-
   const save = () => {
     if (!expense) return;
     if (!description.trim() || !amount || !paidBy) return;
@@ -121,34 +107,14 @@ export function EditExpenseDialog({
       .filter(([, v]) => Number(v) > 0)
       .map(([uid, pct]) => ({ user_id: uid, percentage: Number(pct) }));
 
-    let undo: () => Promise<{ message: string } | null>;
-    if (scope === "this") {
-      const before = expense;
-      const err = await write(expense.id, { ...fields, expense_date: expenseDate.toISOString() }, splitRows);
-      setSaving(false);
-      if (err) return toast.error(err.message);
-      undo = () => write(before.id, {
-        description: before.description,
-        amount: before.amount,
-        currency: before.currency,
-        category: before.category,
-        paid_by: before.paid_by,
-        expense_date: before.expense_date,
-      }, before.expense_splits);
-    } else {
-      // The series and the chosen occurrences change together in the database.
-      const { data: undoId, error } = await supabase.rpc("edit_expense_series", {
-        _expense_id: expense.id,
-        _scope: scope,
-        _fields: fields,
-        _splits: splitRows,
-        _rule: recurrence,
-        _expense_date: expenseDate.toISOString(),
-      });
-      setSaving(false);
-      if (error) return toast.error(error.message);
-      undo = async () => (await supabase.rpc("undo_expense_edit", { _undo: undoId })).error;
-    }
+    const { error, undo } = await saveExpenseEdit(supabase, {
+      unitId, expense, scope, fields,
+      expenseDate: expenseDate.toISOString(),
+      splits: splitRows,
+      rule: recurrence,
+    });
+    setSaving(false);
+    if (error) return toast.error(error.message);
 
     onOpenChange(false);
     qc.invalidateQueries({ queryKey: ["expenses", unitId] });
@@ -156,7 +122,7 @@ export function EditExpenseDialog({
       action: {
         label: "Undo",
         onClick: async () => {
-          const uErr = await undo();
+          const uErr = await undo?.();
           if (uErr) return toast.error(uErr.message);
           qc.invalidateQueries({ queryKey: ["expenses", unitId] });
         },

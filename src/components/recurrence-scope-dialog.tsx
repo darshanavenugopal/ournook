@@ -8,6 +8,13 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
 export type RecurrenceScope = "this" | "future" | "all";
 
+/** Title and confirm button for the dialog. Editing has already been chosen, so it confirms a save. */
+export function scopeDialogText(action: "edit" | "delete"): { title: string; confirm: string } {
+  return action === "edit"
+    ? { title: "Edit recurring item", confirm: "Save" }
+    : { title: "Delete recurring item", confirm: "Delete" };
+}
+
 export function RecurrenceScopeDialog({
   open, onOpenChange, action, onConfirm, disabledScopes = [],
 }: {
@@ -23,12 +30,12 @@ export function RecurrenceScopeDialog({
   useEffect(() => {
     if (open) setScope(thisDisabled ? "future" : "this");
   }, [open, thisDisabled]);
-  const verb = action === "edit" ? "Edit" : "Delete";
+  const text = scopeDialogText(action);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{verb} recurring item</DialogTitle>
+          <DialogTitle>{text.title}</DialogTitle>
         </DialogHeader>
         <RadioGroup value={scope} onValueChange={(v) => setScope(v as RecurrenceScope)} className="space-y-2">
           <div className="flex items-center gap-3">
@@ -50,7 +57,7 @@ export function RecurrenceScopeDialog({
             variant={action === "delete" ? "destructive" : "default"}
             onClick={() => { onConfirm(scope); onOpenChange(false); }}
           >
-            {verb}
+            {text.confirm}
           </Button>
         </DialogFooter>
       </DialogContent>
