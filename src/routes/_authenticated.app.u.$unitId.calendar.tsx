@@ -12,7 +12,7 @@ import {
 import { Calendar as BigCalendar, dateFnsLocalizer, type View } from "react-big-calendar";
 import { format, parse, startOfWeek, getDay, isSameDay } from "date-fns";
 import { enUS } from "date-fns/locale";
-import { CalendarIcon, CheckSquare, ChevronLeft, ChevronRight, List as ListIcon, MapPin, Plus, Trash2, ArrowDownUp, Download, Share2, Repeat } from "lucide-react";
+import { CalendarIcon, CheckSquare, ChevronLeft, ChevronRight, List as ListIcon, MapPin, Plus, Trash2, History, Download, Share2, Repeat } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { PlacesAutocomplete, type PlaceValue } from "@/components/places-autocomplete";
@@ -23,6 +23,7 @@ import { EMPTY_RECURRENCE, describeRecurrence, expandOccurrences, truncateRule, 
 import { planDeleteFrom, planDeleteOneOff, type SeriesDeletePlan } from "@/lib/series-delete";
 import { EditTaskDialog, type Task } from "@/components/edit-task-dialog";
 import { SubscribeCalendarDialog } from "@/components/subscribe-calendar-dialog";
+import { dayHeading, describeOccurrenceTime, groupByDay, selectListItems, type ListMode } from "@/lib/calendar-list";
 import "react-big-calendar/lib/css/react-big-calendar.css";
 
 
@@ -66,7 +67,7 @@ function CalendarPage() {
   const [view, setView] = useState<View>("month");
   const [date, setDate] = useState(new Date());
   const [selectedDay, setSelectedDay] = useState<Date | null>(null);
-  const [sortDesc, setSortDesc] = useState(false);
+  const [listMode, setListMode] = useState<ListMode>("upcoming");
   const [editing, setEditing] = useState<EventRow | null>(null);
   const [editingOcc, setEditingOcc] = useState<{ index: number; start: Date } | null>(null);
   const [open, setOpen] = useState(false);
@@ -183,17 +184,11 @@ function CalendarPage() {
     d.setMonth(d.getMonth() + LIST_HORIZON_MONTHS);
     return d;
   }, []);
-  const windowedItems = useMemo(
-    () => calItems.filter((it) => it.start <= listHorizonEnd),
-    [calItems, listHorizonEnd],
+  const sortedList = useMemo(
+    () => selectListItems(calItems, listMode, new Date(), listHorizonEnd),
+    [calItems, listMode, listHorizonEnd],
   );
-  const listTruncated = windowedItems.length < calItems.length;
-
-  const sortedList = useMemo(() => {
-    return [...windowedItems].sort((a, b) =>
-      sortDesc ? +b.start - +a.start : +a.start - +b.start,
-    );
-  }, [windowedItems, sortDesc]);
+  const listTruncated = listMode === "upcoming" && calItems.some((it) => it.start > listHorizonEnd);
 
   const [pageSize, setPageSize] = useState(10);
   const [page, setPage] = useState(1);
@@ -201,9 +196,9 @@ function CalendarPage() {
   useEffect(() => {
     if (page > pageCount) setPage(1);
   }, [pageCount, page]);
-  useEffect(() => { setPage(1); }, [pageSize, sortDesc]);
-  const pagedList = useMemo(
-    () => sortedList.slice((page - 1) * pageSize, page * pageSize),
+  useEffect(() => { setPage(1); }, [pageSize, listMode]);
+  const pagedGroups = useMemo(
+    () => groupByDay(sortedList.slice((page - 1) * pageSize, page * pageSize)),
     [sortedList, page, pageSize],
   );
   const firstShown = sortedList.length === 0 ? 0 : (page - 1) * pageSize + 1;
@@ -341,8 +336,13 @@ function CalendarPage() {
         </div>
         <div className="flex items-center gap-2">
           {mode === "list" && (
-            <Button variant="outline" size="sm" onClick={() => setSortDesc((s) => !s)}>
-              <ArrowDownUp className="h-3.5 w-3.5" /> {sortDesc ? "Newest first" : "Oldest first"}
+            <Button
+              variant={listMode === "past" ? "secondary" : "outline"}
+              size="sm"
+              aria-pressed={listMode === "past"}
+              onClick={() => setListMode((m) => (m === "past" ? "upcoming" : "past"))}
+            >
+              <History className="h-3.5 w-3.5" /> {listMode === "past" ? "Back to upcoming" : "Show past"}
             </Button>
           )}
           <Button variant="outline" size="sm" onClick={exportAll} title="Download an .ics file you can import into Google, Apple, Outlook…">
@@ -454,55 +454,64 @@ function CalendarPage() {
           {sortedList.length === 0 ? (
             <div className="rounded-lg border border-dashed border-border p-12 text-center">
               <CalendarIcon className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
-              <p className="text-muted-foreground">No events or tasks yet.</p>
+              <p className="text-muted-foreground">
+                {listMode === "past" ? "No past events or tasks." : "Nothing coming up."}
+              </p>
             </div>
           ) : (
-            pagedList.map((it) => (
-              <button
-                key={`${it.kind}-${it.id}`}
-                onClick={() => openItem(it)}
-                className="w-full text-left rounded-lg border border-border bg-card p-4 hover:border-primary/50 group"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 font-medium">
-                      {it.kind === "task" ? (
-                        <CheckSquare className="h-3.5 w-3.5 text-primary shrink-0" />
-                      ) : (
-                        <CalendarIcon className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                      )}
-                      <span className="truncate">{it.kind === "task" ? it.resource.title : it.resource.title}</span>
-                    </div>
-                    <div className="text-sm text-muted-foreground">
-                      {it.kind === "event"
-                        ? `${format(new Date(it.resource.starts_at), "dd-MMM-yy, h:mm a")} → ${format(new Date(it.resource.ends_at), "h:mm a")}`
-                        : `Due ${format(new Date(it.resource.due_at as string), "dd-MMM-yy, h:mm a")}${it.resource.completed_at ? " · done" : ""}`}
-                    </div>
-                    {it.kind === "event" && it.resource.location_text && (
-                      <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-                        <MapPin className="h-3 w-3" /> {it.resource.location_text}
+            pagedGroups.map((g) => (
+              <section key={g.key} className="space-y-2">
+                <h3 className="pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  {dayHeading(g.day, new Date())}
+                </h3>
+                {g.items.map((it) => (
+                  <button
+                    key={`${it.kind}-${it.id}`}
+                    onClick={() => openItem(it)}
+                    className="w-full text-left rounded-lg border border-border bg-card p-4 hover:border-primary/50 group"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 font-medium">
+                          {it.kind === "task" ? (
+                            <CheckSquare className="h-3.5 w-3.5 text-primary shrink-0" />
+                          ) : (
+                            <CalendarIcon className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                          )}
+                          <span className="truncate">{it.kind === "task" ? it.resource.title : it.resource.title}</span>
+                        </div>
+                        <div className="text-sm text-muted-foreground">
+                          {it.kind === "event"
+                            ? describeOccurrenceTime(it.start, it.end, it.allDay)
+                            : `Due ${format(it.start, "h:mm a")}${it.resource.completed_at ? " · done" : ""}`}
+                        </div>
+                        {it.kind === "event" && it.resource.location_text && (
+                          <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                            <MapPin className="h-3 w-3" /> {it.resource.location_text}
+                          </div>
+                        )}
+                        {it.kind === "event" && it.resource.description && (
+                          <div className="mt-1 text-sm text-muted-foreground whitespace-pre-wrap">{it.resource.description}</div>
+                        )}
+                        {it.kind === "task" && it.resource.notes && (
+                          <div className="mt-1 text-sm text-muted-foreground whitespace-pre-wrap">{it.resource.notes}</div>
+                        )}
                       </div>
-                    )}
-                    {it.kind === "event" && it.resource.description && (
-                      <div className="mt-1 text-sm text-muted-foreground whitespace-pre-wrap">{it.resource.description}</div>
-                    )}
-                    {it.kind === "task" && it.resource.notes && (
-                      <div className="mt-1 text-sm text-muted-foreground whitespace-pre-wrap">{it.resource.notes}</div>
-                    )}
-                  </div>
-                  {it.kind === "event" && (
-                    <span
-                      role="button"
-                      tabIndex={0}
-                      onClick={(ev) => { ev.stopPropagation(); remove(it.resource, it.occurrenceIndex, it.occurrenceStart); }}
-                      onKeyDown={(ev) => { if (ev.key === "Enter") { ev.stopPropagation(); remove(it.resource, it.occurrenceIndex, it.occurrenceStart); } }}
-                      className="opacity-0 group-hover:opacity-100 cursor-pointer p-2 -m-2 rounded hover:bg-muted shrink-0"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </span>
-                  )}
-                </div>
-              </button>
+                      {it.kind === "event" && (
+                        <span
+                          role="button"
+                          tabIndex={0}
+                          onClick={(ev) => { ev.stopPropagation(); remove(it.resource, it.occurrenceIndex, it.occurrenceStart); }}
+                          onKeyDown={(ev) => { if (ev.key === "Enter") { ev.stopPropagation(); remove(it.resource, it.occurrenceIndex, it.occurrenceStart); } }}
+                          className="opacity-0 group-hover:opacity-100 cursor-pointer p-2 -m-2 rounded hover:bg-muted shrink-0"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                ))}
+              </section>
             ))
           )}
           {sortedList.length > 0 && (
