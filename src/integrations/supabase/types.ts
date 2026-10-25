@@ -162,12 +162,10 @@ export type Database = {
           id: string
           is_template: boolean
           next_occurrence_at: string | null
-          occurrence_index: number
           paid_by: string
           recurrence_count: number | null
           recurrence_freq: string | null
           recurrence_interval: number
-          recurrence_start: string | null
           recurrence_until: string | null
           series_id: string | null
           status: string
@@ -185,12 +183,10 @@ export type Database = {
           id?: string
           is_template?: boolean
           next_occurrence_at?: string | null
-          occurrence_index?: number
           paid_by: string
           recurrence_count?: number | null
           recurrence_freq?: string | null
           recurrence_interval?: number
-          recurrence_start?: string | null
           recurrence_until?: string | null
           series_id?: string | null
           status?: string
@@ -208,12 +204,10 @@ export type Database = {
           id?: string
           is_template?: boolean
           next_occurrence_at?: string | null
-          occurrence_index?: number
           paid_by?: string
           recurrence_count?: number | null
           recurrence_freq?: string | null
           recurrence_interval?: number
-          recurrence_start?: string | null
           recurrence_until?: string | null
           series_id?: string | null
           status?: string
@@ -549,23 +543,6 @@ export type Database = {
         Args: { _due_at: string; _item_id: string }
         Returns: string
       }
-      create_recurring_expense: {
-        Args: {
-          _amount: number
-          _category: string
-          _count: number
-          _currency: string
-          _description: string
-          _expense_date: string
-          _freq: string
-          _interval: number
-          _paid_by: string
-          _splits: Json
-          _unit_id: string
-          _until: string
-        }
-        Returns: string
-      }
       create_unit: {
         Args: { _name: string }
         Returns: {
@@ -583,17 +560,6 @@ export type Database = {
           isSetofReturn: false
         }
       }
-      edit_expense_series: {
-        Args: {
-          _expense_date: string
-          _expense_id: string
-          _fields: Json
-          _rule: Json
-          _scope: string
-          _splits: Json
-        }
-        Returns: string
-      }
       invite_unit_names: {
         Args: never
         Returns: {
@@ -604,10 +570,6 @@ export type Database = {
       is_unit_member: { Args: { _unit_id: string }; Returns: boolean }
       is_unit_owner: { Args: { _unit_id: string }; Returns: boolean }
       materialize_due_expenses: { Args: never; Returns: number }
-      materialize_expense_series: {
-        Args: { _template: string }
-        Returns: number
-      }
       my_calendar_feed_token: { Args: never; Returns: string }
       next_occurrence: {
         Args: { _freq: string; _from: string; _interval: number }
@@ -617,7 +579,6 @@ export type Database = {
       rename_list: { Args: { _id: string; _title: string }; Returns: undefined }
       restore_event: { Args: { _id: string }; Returns: undefined }
       restore_expense: { Args: { _id: string }; Returns: undefined }
-      restore_expenses: { Args: { _ids: string[] }; Returns: undefined }
       restore_list: { Args: { _id: string }; Returns: undefined }
       restore_list_item: { Args: { _id: string }; Returns: undefined }
       restore_reminder: { Args: { _id: string }; Returns: undefined }
@@ -625,7 +586,7 @@ export type Database = {
       soft_delete_expense: { Args: { _id: string }; Returns: undefined }
       soft_delete_expenses_future: {
         Args: { _from: string; _series: string }
-        Returns: string[]
+        Returns: number
       }
       soft_delete_list: { Args: { _id: string }; Returns: undefined }
       soft_delete_list_item: { Args: { _id: string }; Returns: undefined }
@@ -640,13 +601,12 @@ export type Database = {
       }
       soft_delete_series_expense: {
         Args: { _series: string }
-        Returns: string[]
+        Returns: undefined
       }
       soft_delete_series_reminder: {
         Args: { _series: string }
         Returns: undefined
       }
-      undo_expense_edit: { Args: { _undo: string }; Returns: undefined }
       update_reminders_future: {
         Args: { _all?: boolean; _from: string; _patch: Json; _series: string }
         Returns: number
@@ -669,12 +629,12 @@ export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -698,11 +658,11 @@ export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -723,11 +683,11 @@ export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -748,11 +708,11 @@ export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -765,11 +725,11 @@ export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never,
+    : never) = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
