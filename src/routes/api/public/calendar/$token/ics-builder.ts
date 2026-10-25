@@ -59,16 +59,29 @@ export function escapeIcs(text: string): string {
     .replace(/;/g, '\\;')
 }
 
+// RFC 5545 §3.1: physical lines are limited to 75 octets (not characters).
+// Count UTF-8 bytes and only break between code points, so multi-byte text
+// (accents, em dashes, emoji) is never split mid-character.
 export function foldLine(line: string): string {
-  if (line.length <= 75) return line
+  const encoder = new TextEncoder()
+  if (encoder.encode(line).length <= 75) return line
   const out: string[] = []
-  let i = 0
-  while (i < line.length) {
-    const chunk = line.slice(i, i + (i === 0 ? 75 : 74))
-    out.push(i === 0 ? chunk : ' ' + chunk)
-    i += i === 0 ? 75 : 74
+  let current = ''
+  let bytes = 0
+  for (const ch of line) {
+    const size = encoder.encode(ch).length
+    // Continuation lines start with a space, which takes one of the 75 octets.
+    const limit = out.length === 0 ? 75 : 74
+    if (bytes + size > limit) {
+      out.push(current)
+      current = ''
+      bytes = 0
+    }
+    current += ch
+    bytes += size
   }
-  return out.join('\r\n')
+  out.push(current)
+  return out.map((chunk, i) => (i === 0 ? chunk : ' ' + chunk)).join('\r\n')
 }
 
 export function buildRRule(e: EventRow): string | null {
@@ -157,7 +170,7 @@ export function buildVCalendar(opts: {
     ...header,
     ...events.map((e) => buildVEvent(e, dtstamp, alarm)),
     'END:VCALENDAR',
-  ].join('\r\n')
+  ].join('\r\n') + '\r\n'
 }
 
 export function filterUnits(

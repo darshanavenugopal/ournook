@@ -18,6 +18,11 @@ type Props = {
 
 type UnitOpt = { id: string; name: string };
 
+// Calendar apps fetch the feed from their own servers, so the link must always
+// point at the published app. window.location.origin can be a Lovable editor or
+// preview host that sits behind a login, which Google can't fetch.
+const PUBLIC_APP_ORIGIN = "https://ournook.lovable.app";
+
 export function SubscribeCalendarDialog({ unitName, trigger }: Props) {
   const [open, setOpen] = useState(false);
   const [confirmRegen, setConfirmRegen] = useState(false);
@@ -60,11 +65,11 @@ export function SubscribeCalendarDialog({ unitName, trigger }: Props) {
     }
   }, [units, selectedUnits]);
 
-  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const origin = PUBLIC_APP_ORIGIN;
   const calName = `Our Nook${unitName ? ` — ${unitName}` : ""}`;
 
-  const { httpsUrl, webcalUrl, outlookUrl } = useMemo(() => {
-    if (!token) return { httpsUrl: "", webcalUrl: "", outlookUrl: "" };
+  const { httpsUrl, webcalUrl, googleUrl, outlookUrl } = useMemo(() => {
+    if (!token) return { httpsUrl: "", webcalUrl: "", googleUrl: "", outlookUrl: "" };
     const params = new URLSearchParams();
     const allSelected =
       !selectedUnits || units.length === 0 || selectedUnits.length === units.length;
@@ -75,9 +80,12 @@ export function SubscribeCalendarDialog({ unitName, trigger }: Props) {
     const qs = params.toString();
     const base = `${origin}/api/public/calendar/${token}/ics`;
     const https = qs ? `${base}?${qs}` : base;
+    const webcal = https.replace(/^https?:/, "webcal:");
     return {
       httpsUrl: https,
-      webcalUrl: https.replace(/^https?:/, "webcal:"),
+      webcalUrl: webcal,
+      // Opens Google Calendar's "Add calendar" prompt with the feed pre-filled.
+      googleUrl: `https://calendar.google.com/calendar/render?cid=${encodeURIComponent(webcal)}`,
       outlookUrl: `https://outlook.live.com/calendar/0/addfromweb?url=${encodeURIComponent(
         https,
       )}&name=${encodeURIComponent(calName)}`,
@@ -161,8 +169,8 @@ export function SubscribeCalendarDialog({ unitName, trigger }: Props) {
             <div className="space-y-1.5">
               <Label htmlFor="feed-url" className="text-xs">Feed URL</Label>
               <div className="flex gap-2">
-                <Input id="feed-url" readOnly value={webcalUrl} className="font-mono text-xs" onFocus={(e) => e.currentTarget.select()} />
-                <Button type="button" variant="outline" size="icon" onClick={() => copy(webcalUrl, "Link")} title="Copy link">
+                <Input id="feed-url" readOnly value={httpsUrl} className="font-mono text-xs" onFocus={(e) => e.currentTarget.select()} />
+                <Button type="button" variant="outline" size="icon" onClick={() => copy(httpsUrl, "Link")} title="Copy link">
                   <Copy className="h-4 w-4" />
                 </Button>
               </div>
@@ -175,23 +183,14 @@ export function SubscribeCalendarDialog({ unitName, trigger }: Props) {
                 </Button>
               </a>
 
-              <div className="flex gap-2">
-                <a
-                  href="https://calendar.google.com/calendar/u/0/r/settings/addbyurl"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex-1"
-                >
-                  <Button type="button" variant="outline" className="w-full justify-start">
-                    <CalendarIcon className="h-4 w-4" /> Add to Google Calendar
-                  </Button>
-                </a>
-                <Button type="button" variant="outline" size="icon" onClick={() => copy(httpsUrl, "https URL")} title="Copy https URL for Google">
-                  <Copy className="h-4 w-4" />
+              <a href={googleUrl} target="_blank" rel="noreferrer">
+                <Button type="button" variant="outline" className="w-full justify-start">
+                  <CalendarIcon className="h-4 w-4" /> Add to Google Calendar
                 </Button>
-              </div>
+              </a>
               <p className="pl-1 text-xs text-muted-foreground">
-                Google needs the <span className="font-mono">https://</span> URL — tap the copy button, then paste into "URL of calendar".
+                If Google doesn't pick it up, copy the feed URL above and paste it into
+                Google Calendar → Settings → Add calendar → From URL.
               </p>
 
               <a href={outlookUrl} target="_blank" rel="noreferrer">
