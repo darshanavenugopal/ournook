@@ -3,8 +3,9 @@ import {
   buildRRule,
   buildVCalendar,
   buildVEvent,
-  dedupeBySeries,
   escapeIcs,
+  feedEvents,
+  hasOccurrences,
   filterUnits,
   foldLine,
   isValidTimeZone,
@@ -152,6 +153,17 @@ describe('RRULE mapping', () => {
     expect(out).toBe('FREQ=MONTHLY;UNTIL=20261231T235959Z')
   })
 
+  it('all-day series with until → UNTIL as a DATE', () => {
+    const out = rr({
+      all_day: true,
+      starts_at: '2026-06-18T00:00:00Z',
+      ends_at: '2026-06-18T00:00:00Z',
+      recurrence_freq: 'weekly',
+      recurrence_until: '2026-07-01T23:59:59.999Z',
+    })
+    expect(out).toBe('FREQ=WEEKLY;UNTIL=20260701')
+  })
+
   it('yearly minimal', () => {
     expect(rr({ recurrence_freq: 'yearly', recurrence_interval: 1 })).toBe('FREQ=YEARLY')
   })
@@ -254,16 +266,31 @@ describe('pure filters', () => {
     expect(filterUnits(['a'], ['x'])).toEqual([])
   })
 
-  it('dedupeBySeries → keeps first per series_id, leaves null series alone', () => {
+  it('feedEvents → keeps every row of a series, drops only empty segments', () => {
     const events = [
-      ev({ id: '1', series_id: 's1' }),
+      ev({ id: '1', series_id: 's1', recurrence_freq: 'weekly', recurrence_count: 3 }),
       ev({ id: '2', series_id: 's1' }),
-      ev({ id: '3', series_id: null }),
-      ev({ id: '4', series_id: 's2' }),
-      ev({ id: '5', series_id: null }),
+      ev({ id: '3', series_id: 's1', recurrence_freq: 'weekly', recurrence_count: 0 }),
+      ev({ id: '4', series_id: null }),
     ]
-    const out = dedupeBySeries(events).map((e) => e.id)
-    expect(out).toEqual(['1', '3', '4', '5'])
+    expect(feedEvents(events).map((e) => e.id)).toEqual(['1', '2', '4'])
+  })
+
+  it('hasOccurrences → COUNT and UNTIL relative to the start', () => {
+    const weekly = { recurrence_freq: 'weekly' }
+    expect(hasOccurrences(ev({ ...weekly }))).toBe(true)
+    expect(hasOccurrences(ev({ ...weekly, recurrence_count: 1 }))).toBe(true)
+    expect(hasOccurrences(ev({ ...weekly, recurrence_count: 0 }))).toBe(false)
+    // UNTIL exactly at the start still includes the first occurrence.
+    expect(
+      hasOccurrences(ev({ ...weekly, recurrence_until: '2026-06-18T14:00:00Z' })),
+    ).toBe(true)
+    // What truncating at the first occurrence writes: 1ms before the start.
+    expect(
+      hasOccurrences(ev({ ...weekly, recurrence_until: '2026-06-18T13:59:59.999Z' })),
+    ).toBe(false)
+    // One-off rows have no rule to be empty.
+    expect(hasOccurrences(ev({ recurrence_count: 0 }))).toBe(true)
   })
 })
 
@@ -418,5 +445,112 @@ describe('time zones', () => {
     expect(pickCalendarTimeZone(['Asia/Tokyo', 'Europe/Paris', 'Europe/Paris'])).toBe('Europe/Paris')
     expect(pickCalendarTimeZone(['Bogus/Zone'])).toBeNull()
     expect(pickCalendarTimeZone([])).toBeNull()
+  })
+})
+
+// Rows the app writes when one occurrence of a weekly 7pm series
+// (Europe/London, from Mon 2026-06-01, 6 times) is edited or deleted.
+describe('edited and deleted occurrences of a repeating event', () => {
+  const TZ = 'Europe/London'
+  const base = {
+    unit_id: 'u1',
+    title: 'Dinner',
+    series_id: 'series-1',
+    recurrence_freq: 'weekly',
+    recurrence_interval: 1,
+  }
+  // The original row, truncated before occurrence #3 (2026-06-15).
+  const head = ev({
+    ...base,
+    id: 'head',
+    starts_at: '2026-06-01T18:00:00Z',
+    ends_at: '2026-06-01T19:00:00Z',
+    recurrence_count: 2,
+  })
+  // The rule restarted at occurrence #4.
+  const tail = ev({
+    ...base,
+    id: 'tail',
+    starts_at: '2026-06-22T18:00:00Z',
+    ends_at: '2026-06-22T19:00:00Z',
+    recurrence_count: 3,
+  })
+  // Occurrence #3, moved to 8pm.
+  const override = ev({
+    ...base,
+    id: 'override',
+    title: 'Dinner (late)',
+    starts_at: '2026-06-15T19:00:00Z',
+    ends_at: '2026-06-15T20:00:00Z',
+    recurrence_freq: null,
+  })
+
+  const build = (events: EventRow[]) =>
+    parseIcs(
+      buildVCalendar({
+        calName: 'Nook',
+        events: feedEvents(events),
+        dtstamp: DTSTAMP,
+        alarm: false,
+        timeZone: TZ,
+      }),
+    )
+  const summarize = (cal: ReturnType<typeof parseIcs>) =>
+    getChildren(cal, 'VEVENT').map((v) => ({
+      uid: getProp(v, 'UID')?.value,
+      start: getProp(v, 'DTSTART')?.value,
+      rrule: getProp(v, 'RRULE')?.value,
+    }))
+
+  it('"this" edit → head, the edited one-off and the restarted tail all appear', () => {
+    expect(summarize(build([head, override, tail]))).toEqual([
+      { uid: 'head@ournook.lovable.app', start: '20260601T190000', rrule: 'FREQ=WEEKLY;COUNT=2' },
+      { uid: 'override@ournook.lovable.app', start: '20260615T190000Z', rrule: undefined },
+      { uid: 'tail@ournook.lovable.app', start: '20260622T190000', rrule: 'FREQ=WEEKLY;COUNT=3' },
+    ])
+  })
+
+  it('"this" delete → head and tail appear with a gap, nothing for the deleted date', () => {
+    const out = summarize(build([head, tail]))
+    expect(out.map((v) => v.uid)).toEqual([
+      'head@ournook.lovable.app',
+      'tail@ournook.lovable.app',
+    ])
+    expect(out.some((v) => v.start?.startsWith('20260615'))).toBe(false)
+  })
+
+  it('"this and future" edit → head plus a new segment with the new rule', () => {
+    const future = ev({
+      ...base,
+      id: 'future',
+      starts_at: '2026-06-15T17:30:00Z',
+      ends_at: '2026-06-15T18:30:00Z',
+      recurrence_interval: 2,
+      recurrence_count: 4,
+    })
+    expect(summarize(build([head, future]))).toEqual([
+      { uid: 'head@ournook.lovable.app', start: '20260601T190000', rrule: 'FREQ=WEEKLY;COUNT=2' },
+      { uid: 'future@ournook.lovable.app', start: '20260615T183000', rrule: 'FREQ=WEEKLY;INTERVAL=2;COUNT=4' },
+    ])
+  })
+
+  it('editing the first occurrence → the emptied original row is left out', () => {
+    const emptied = ev({ ...head, recurrence_count: 0 })
+    const first = ev({ ...override, id: 'first', starts_at: '2026-06-01T19:00:00Z', ends_at: '2026-06-01T20:00:00Z' })
+    const rest = ev({ ...tail, id: 'rest', starts_at: '2026-06-08T18:00:00Z', ends_at: '2026-06-08T19:00:00Z', recurrence_count: 5 })
+    expect(summarize(build([emptied, first, rest])).map((v) => v.uid)).toEqual([
+      'first@ournook.lovable.app',
+      'rest@ournook.lovable.app',
+    ])
+  })
+
+  it('until-based series truncated at an occurrence → UNTIL stops just before it', () => {
+    const untilHead = ev({
+      ...head,
+      recurrence_count: null,
+      recurrence_until: '2026-06-15T17:59:59.999Z',
+    })
+    const [v] = summarize(build([untilHead]))
+    expect(v.rrule).toBe('FREQ=WEEKLY;UNTIL=20260615T175959Z')
   })
 })

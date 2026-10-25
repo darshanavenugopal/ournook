@@ -106,3 +106,12 @@ export function tailRule(
   return { recurrence_count: null, recurrence_until: r.until };
 }
 
+
+/**
+ * Whether editing this row should ask "this / following / all". Only rows that
+ * carry a rule do; a one-off row in a series (an occurrence edited on its own)
+ * is saved directly.
+ */
+export function needsScopeChoice(row: { series_id: string | null; recurrence_freq: string | null }): boolean {
+  return !!row.series_id && !!row.recurrence_freq;
+}

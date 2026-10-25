@@ -2,6 +2,36 @@
 
 ## 2026-10-25
 
+### Fixed: edited or deleted repeats now show correctly in Google Calendar
+
+Changing or deleting one occurrence of a repeating event made the subscribed calendar go wrong.
+Google could show the series stopping at the change, show only the edited occurrence, or drop the
+rest of the series. The feed now matches what you see in the app.
+
+- **"This event" edits** show the edited occurrence on its own, with the rest of the series
+  before and after it.
+- **"This event" deletes** leave a gap on that date, and the series carries on afterwards.
+- **"This and following" edits** show the original series up to the change, then the new times
+  or repeat pattern from that date on.
+- **Changing or deleting the first occurrence** no longer leaves a stray copy of it on its
+  original date.
+- **All-day repeats that end on a date** now state that end date in the format the calendar
+  standard expects, so calendar apps stop them on the right day.
+
+Google refreshes subscribed calendars on its own schedule, often every 12 to 24 hours, so fixes
+can take a while to appear.
+
+### Fixed: changing or deleting a repeat occurrence you'd already edited
+
+If you edited one occurrence of a repeating event on its own, changing or deleting it again
+didn't work. Deleting left it on the calendar, and editing it added a second copy.
+
+- **Editing it again** now updates that occurrence in place. The app no longer asks which
+  occurrences to change, because the edit only ever applies to that one.
+- **"Only this occurrence"** now deletes an edited occurrence.
+- **"This and following"** now removes every later occurrence of the series, including ones you
+  had edited on their own and the rest of a series that an earlier edit had split. Before, those
+  stayed on the calendar.
 ### Fixed: calendar List view opens at today
 
 The List view used to start at 1 January of last year, oldest first, so you had to page through

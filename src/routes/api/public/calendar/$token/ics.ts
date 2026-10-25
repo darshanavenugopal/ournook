@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import {
   buildVCalendar,
-  dedupeBySeries,
+  feedEvents,
   filterUnits,
   pickCalendarTimeZone,
   toIcsUtc,
@@ -70,7 +70,7 @@ export async function handleIcsRequest(
       .eq('is_template', false)
 
     if (error) return new Response('Internal error', { status: 500 })
-    events = dedupeBySeries((data as EventRow[] | null) ?? [])
+    events = feedEvents((data as EventRow[] | null) ?? [])
   }
 
   let calName = 'Nook'
