@@ -21,6 +21,7 @@ import { RecurrenceFields } from "@/components/recurrence-fields";
 import { RecurrenceScopeDialog, type RecurrenceScope } from "@/components/recurrence-scope-dialog";
 import { EMPTY_RECURRENCE, describeRecurrence, expandOccurrences, truncateRule, tailRule, addStep, needsScopeChoice, type Recurrence } from "@/lib/recurrence";
 import { planDeleteFrom, planDeleteOneOff, type SeriesDeletePlan } from "@/lib/series-delete";
+import { planEditAll, planEditFuture, planEditThis, restartAfter, type EventValues } from "@/lib/series-edit";
 import { EditTaskDialog, type Task } from "@/components/edit-task-dialog";
 import { SubscribeCalendarDialog } from "@/components/subscribe-calendar-dialog";
 import { dayHeading, describeOccurrenceTime, groupByDay, selectListItems, type ListMode } from "@/lib/calendar-list";
@@ -266,27 +267,12 @@ function CalendarPage() {
       const { error: uErr } = await supabase.from("events").update(trunc).eq("id", e.id);
       if (uErr) return toast.error(uErr.message);
 
-      // Create a new tail template starting at next occurrence
-      const r = rec(e);
-      if (r.freq) {
-        const nextStart = addStep(start, r.freq, r.interval);
-        const tail = tailRule(r, index + 1);
-        if ((tail.recurrence_count ?? 1) > 0) {
-          const duration = new Date(e.ends_at).getTime() - new Date(e.starts_at).getTime();
-          const { data: u } = await supabase.auth.getUser();
-          await supabase.from("events").insert({
-            unit_id: unitId, created_by: u.user!.id,
-            title: e.title, description: e.description,
-            location_text: e.location_text, location_place_id: e.location_place_id,
-            location_lat: e.location_lat, location_lng: e.location_lng,
-            all_day: e.all_day,
-            starts_at: nextStart.toISOString(),
-            ends_at: new Date(nextStart.getTime() + duration).toISOString(),
-            recurrence_freq: r.freq, recurrence_interval: r.interval,
-            recurrence_count: tail.recurrence_count, recurrence_until: tail.recurrence_until,
-            series_id: e.series_id,
-          });
-        }
+      // Restart the series at the next occurrence, unless this was the last one
+      const rest = restartAfter(e, { index, start });
+      if (rest) {
+        const { data: u } = await supabase.auth.getUser();
+        const { error: iErr } = await supabase.from("events").insert({ ...rest, unit_id: unitId, created_by: u.user!.id });
+        if (iErr) return toast.error(iErr.message);
       }
     }
     qc.invalidateQueries({ queryKey: ["events", unitId] });
@@ -558,6 +544,7 @@ function CalendarPage() {
         onOpenChange={setOpen}
         editing={editing}
         editingOccurrence={editingOcc}
+        series={editing?.series_id ? events.filter((x) => x.series_id === editing.series_id) : []}
         onSaved={() => qc.invalidateQueries({ queryKey: ["events", unitId] })}
         onDeleted={(e) => remove(e, editingOcc?.index ?? 0, editingOcc?.start)}
         onShare={(e) => shareOne(e)}
@@ -591,12 +578,14 @@ function toLocalInputValue(iso: string | null): string {
 }
 
 function EventDialog({
-  unitId, open, onOpenChange, editing, editingOccurrence, onSaved, onDeleted, onShare,
+  unitId, open, onOpenChange, editing, editingOccurrence, series, onSaved, onDeleted, onShare,
 }: {
   unitId: string;
   open: boolean;
   onOpenChange: (o: boolean) => void;
   editing: EventRow | null;
+  /** Every row of the edited event's series, including `editing`. */
+  series: EventRow[];
   editingOccurrence: { index: number; start: Date } | null;
   onSaved: () => void;
   onDeleted: (e: EventRow) => void;
@@ -703,84 +692,41 @@ function EventDialog({
     if (!u.user) return;
     setSaving(true);
     try {
-    const seriesId = editing.series_id!;
-    const occIndex = editingOccurrence?.index ?? 0;
-    const occStart = editingOccurrence?.start ?? new Date(editing.starts_at);
-    const origRec: Recurrence = {
-      freq: editing.recurrence_freq as Recurrence["freq"],
-      interval: editing.recurrence_interval,
-      count: editing.recurrence_count,
-      until: editing.recurrence_until,
-    };
-
-    if (scope === "all") {
-      // Update the template in place. Keep the original template's starts_at as the anchor;
-      // only carry the new duration from the form.
-      const duration = new Date(v.endsISO).getTime() - new Date(v.startsISO).getTime();
-      const newEnds = new Date(new Date(editing.starts_at).getTime() + duration).toISOString();
-      const payload = buildPayload(editing.starts_at, newEnds, recurrence, seriesId);
-      const { error } = await supabase.from("events").update(payload).eq("id", editing.id);
-      if (error) return toast.error(error.message);
-    } else {
-      // Truncate the original template to end before this occurrence
-      const trunc = truncateRule(origRec, occIndex, occStart);
-      const { error: tErr } = await supabase.from("events").update(trunc).eq("id", editing.id);
-      if (tErr) return toast.error(tErr.message);
-
-      if (scope === "future") {
-        // New tail template starting at the clicked occurrence with edited values
-        const tail = tailRule(origRec, occIndex);
-        const tailRec: Recurrence = {
-          ...recurrence,
-          count: recurrence.count ?? tail.recurrence_count,
-          until: recurrence.until ?? tail.recurrence_until,
-        };
-        const payload = buildPayload(v.startsISO, v.endsISO, tailRec, seriesId);
-        const { error } = await supabase.from("events").insert({ ...payload, created_by: u.user.id });
+      const occ = {
+        index: editingOccurrence?.index ?? 0,
+        start: editingOccurrence?.start ?? new Date(editing.starts_at),
+      };
+      const values: EventValues = {
+        title: title.trim(),
+        description: description.trim() || null,
+        location_text: place.text.trim() || null,
+        location_place_id: place.place_id ?? null,
+        location_lat: place.lat ?? null,
+        location_lng: place.lng ?? null,
+        starts_at: v.startsISO,
+        ends_at: v.endsISO,
+        recurrence,
+      };
+      const plan =
+        scope === "this" ? planEditThis(editing, occ, values)
+        : scope === "future" ? planEditFuture(series, editing, occ, values)
+        : planEditAll(series, editing, occ, values);
+      for (const { id, patch } of plan.update) {
+        const { error } = await supabase.from("events").update(patch).eq("id", id);
         if (error) return toast.error(error.message);
-      } else {
-        // "this" — insert standalone override + restart series after this one
-        const overridePayload = buildPayload(
-          v.startsISO, v.endsISO,
-          { freq: null, interval: 1, count: null, until: null },
-          seriesId,
-        );
-        const { error: oErr } = await supabase.from("events").insert({ ...overridePayload, created_by: u.user.id });
-        if (oErr) return toast.error(oErr.message);
-
-        // Restart the original series at the NEXT occurrence with original payload + tail rule
-        if (origRec.freq) {
-          const nextStart = addStep(occStart, origRec.freq, origRec.interval);
-          const tail = tailRule(origRec, occIndex + 1);
-          if ((tail.recurrence_count ?? 1) > 0) {
-            const duration = new Date(editing.ends_at).getTime() - new Date(editing.starts_at).getTime();
-            const tailPayload = {
-              unit_id: unitId,
-              title: editing.title,
-              description: editing.description,
-              location_text: editing.location_text,
-              location_place_id: editing.location_place_id,
-              location_lat: editing.location_lat,
-              location_lng: editing.location_lng,
-              all_day: editing.all_day,
-              starts_at: nextStart.toISOString(),
-              ends_at: new Date(nextStart.getTime() + duration).toISOString(),
-              recurrence_freq: origRec.freq,
-              recurrence_interval: origRec.interval,
-              recurrence_count: tail.recurrence_count,
-              recurrence_until: tail.recurrence_until,
-              series_id: seriesId,
-              created_by: u.user.id,
-            };
-            const { error: rErr } = await supabase.from("events").insert(tailPayload);
-            if (rErr) return toast.error(rErr.message);
-          }
-        }
       }
-    }
-    setScopeOpen(false);
-    onOpenChange(false);
-    onSaved();
+      for (const id of plan.softDelete) {
+        const { error } = await supabase.rpc("soft_delete_event", { _id: id });
+        if (error) return toast.error(error.message);
+      }
+      if (plan.insert.length > 0) {
+        const rows = plan.insert.map((r) => ({ ...r, unit_id: unitId, created_by: u.user!.id }));
+        const { error } = await supabase.from("events").insert(rows);
+        if (error) return toast.error(error.message);
+      }
+      setScopeOpen(false);
+      onOpenChange(false);
+      onSaved();
     } finally {
       setSaving(false);
     }
