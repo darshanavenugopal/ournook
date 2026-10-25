@@ -184,6 +184,19 @@ describe('escaping and folding', () => {
     )
     expect(getProp(cal.children[0], 'SUMMARY')?.value).toBe(long)
   })
+
+  it('folds by UTF-8 octets without splitting multi-byte characters', () => {
+    const title = '🎉 Birthday — café '.repeat(10)
+    const folded = foldLine(`SUMMARY:${title}`)
+    const encoder = new TextEncoder()
+    for (const line of folded.split('\r\n')) {
+      expect(encoder.encode(line).length).toBeLessThanOrEqual(75)
+      expect(line.includes('\uFFFD')).toBe(false)
+      expect(/[\uD800-\uDBFF]$/.test(line)).toBe(false)
+    }
+    const cal = parseIcs(wrap(buildVEvent(ev({ title }), DTSTAMP, false)))
+    expect(getProp(cal.children[0], 'SUMMARY')?.value).toBe(title)
+  })
 })
 
 describe('buildVCalendar', () => {
