@@ -2,6 +2,27 @@
 
 ## 2026-10-25
 
+### Fixed: editing a repeating event no longer leaves copies behind
+
+Repeating events now follow the usual calendar rules when you edit them. Each occurrence keeps its
+own date, and an edit changes only the occurrences you picked, without leaving extra copies.
+
+- **"Only this occurrence"** changes just that date. Editing an occurrence you had already
+  edited on its own now updates it, instead of adding a second copy on the same day.
+- **"This and following"** replaces every later occurrence, including ones you had edited on
+  their own. Before, those stayed alongside the new times, so later dates showed the event twice.
+  If you leave the end of the repeat alone, the series still ends where it did.
+- **"All occurrences"** changes the title, description and location of every occurrence, and a
+  new time or length moves the whole series. Before, it only changed part of the series once it
+  had been edited, and it ignored a new start time.
+- **Editing or deleting the last occurrence** of a series that ends after a set number of times,
+  or on a date, no longer adds an extra occurrence after the end.
+- **Repeating tasks:** unticking a completed repeating task and ticking it again no longer adds
+  another copy of the next one.
+
+Copies made before this fix stay on the calendar until you delete them with "Only this
+occurrence".
+
 ### Fixed: edited or deleted repeats now show correctly in Google Calendar
 
 Changing or deleting one occurrence of a repeating event made the subscribed calendar go wrong.
