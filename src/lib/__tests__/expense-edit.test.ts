@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { saveExpenseEdit, type ExpenseBefore } from '../expense-edit'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import { SERIES_SCOPE, saveExpenseEdit, type ExpenseBefore } from '../expense-edit'
 
 // Records every call the save makes, and answers like Supabase would.
 function fakeClient(opts: { rpcError?: string } = {}) {
@@ -40,7 +42,7 @@ describe('saveExpenseEdit', () => {
       const res = await saveExpenseEdit(client, { ...base, scope })
       expect(res.error).toBeNull()
       expect(calls).toEqual([['rpc', 'edit_expense_series', {
-        _expense_id: 'e1', _scope: scope, _fields: fields, _splits: splits, _rule: rule,
+        _expense_id: 'e1', _scope: SERIES_SCOPE[scope], _fields: fields, _splits: splits, _rule: rule,
         _expense_date: '2026-07-31T04:30:00Z',
       }]])
 
@@ -82,5 +84,20 @@ describe('saveExpenseEdit', () => {
     const res = await saveExpenseEdit(client, { ...base, scope: 'all' })
     expect(res.error?.message).toBe('Could not find the function')
     expect(res.undo).toBeUndefined()
+  })
+})
+
+describe('SERIES_SCOPE', () => {
+  it('sends "following" for "This and following" and "all" for "All occurrences"', () => {
+    expect(SERIES_SCOPE).toEqual({ future: 'following', all: 'all' })
+  })
+
+  it('only sends scopes that edit_expense_series accepts', () => {
+    const sql = readFileSync(
+      path.resolve(__dirname, '../../../supabase/migrations/20261025100000_edit_recurring_expense.sql'),
+      'utf8',
+    )
+    const accepted = sql.match(/_scope NOT IN \(([^)]*)\)/)![1].match(/'([^']+)'/g)!.map((s) => s.slice(1, -1))
+    expect(accepted.sort()).toEqual(Object.values(SERIES_SCOPE).sort())
   })
 })
