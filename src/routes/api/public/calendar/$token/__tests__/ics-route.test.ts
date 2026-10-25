@@ -310,4 +310,28 @@ describe('handleIcsRequest', () => {
     expect(start.params.TZID).toBeUndefined()
     expect(start.value).toBe('20260618T140000Z')
   })
+
+  it('edited occurrence → every row of the series is in the feed, deleted rows are not', async () => {
+    const series = { series_id: 'series-1', recurrence_freq: 'weekly' }
+    const res = await handleIcsRequest(
+      req(TOKEN, `?units=${UNIT_A}&alarm=0`),
+      makeDeps({
+        memberships: [{ unit_id: UNIT_A }],
+        events: [
+          ev({ ...series, id: 'head', starts_at: '2026-06-01T18:00:00Z', ends_at: '2026-06-01T19:00:00Z', recurrence_count: 2 }),
+          ev({ series_id: 'series-1', id: 'override', starts_at: '2026-06-15T19:00:00Z', ends_at: '2026-06-15T20:00:00Z' }),
+          ev({ ...series, id: 'tail', starts_at: '2026-06-22T18:00:00Z', ends_at: '2026-06-22T19:00:00Z', recurrence_count: 3 }),
+          ev({ series_id: 'series-1', id: 'gone', deleted_at: '2026-06-10T00:00:00Z' }),
+          ev({ ...series, id: 'emptied', recurrence_count: 0 }),
+        ],
+        units: [{ id: UNIT_A, name: 'Home', default_timezone: 'Europe/London' }],
+      }),
+    )
+    const cal = parseIcs(await res.text())
+    expect(getChildren(cal, 'VEVENT').map((v) => getProp(v, 'UID')?.value)).toEqual([
+      'head@ournook.lovable.app',
+      'override@ournook.lovable.app',
+      'tail@ournook.lovable.app',
+    ])
+  })
 })

@@ -2,6 +2,25 @@
 
 ## 2026-10-25
 
+### Fixed: edited or deleted repeats now show correctly in Google Calendar
+
+Changing or deleting one occurrence of a repeating event made the subscribed calendar go wrong.
+Google could show the series stopping at the change, show only the edited occurrence, or drop the
+rest of the series. The feed now matches what you see in the app.
+
+- **"This event" edits** show the edited occurrence on its own, with the rest of the series
+  before and after it.
+- **"This event" deletes** leave a gap on that date, and the series carries on afterwards.
+- **"This and following" edits** show the original series up to the change, then the new times
+  or repeat pattern from that date on.
+- **Changing or deleting the first occurrence** no longer leaves a stray copy of it on its
+  original date.
+- **All-day repeats that end on a date** now state that end date in the format the calendar
+  standard expects, so calendar apps stop them on the right day.
+
+Google refreshes subscribed calendars on its own schedule, often every 12 to 24 hours, so fixes
+can take a while to appear.
+
 ### Fixed: calendar feed now follows your nook's time zone
 
 The subscribed calendar used to be labelled UTC, and repeating events could slip by an hour when

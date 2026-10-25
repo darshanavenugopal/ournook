@@ -123,7 +123,11 @@ export function buildRRule(e: EventRow): string | null {
   if (e.recurrence_count != null) {
     parts.push(`COUNT=${e.recurrence_count}`)
   } else if (e.recurrence_until) {
-    parts.push(`UNTIL=${toIcsUtc(e.recurrence_until)}`)
+    // RFC 5545 §3.3.10: UNTIL must match DTSTART's type, so all-day series
+    // (DTSTART;VALUE=DATE) take a DATE and timed series take UTC.
+    parts.push(
+      `UNTIL=${e.all_day ? toIcsDate(e.recurrence_until) : toIcsUtc(e.recurrence_until)}`,
+    )
   }
   return parts.join(';')
 }
@@ -240,12 +244,31 @@ export function pickCalendarTimeZone(zones: string[]): string | null {
   return best
 }
 
-export function dedupeBySeries(events: EventRow[]): EventRow[] {
-  const seen = new Set<string>()
-  return events.filter((e) => {
-    if (!e.series_id) return true
-    if (seen.has(e.series_id)) return false
-    seen.add(e.series_id)
-    return true
-  })
+// The app stores a repeating event as one or more rows that share a
+// `series_id`. Editing or deleting part of a series doesn't patch the row; it
+// ends ("truncates") the row before the change and adds new rows:
+//   - "this" edit: a one-off row for the edited occurrence, plus a row that
+//     restarts the original rule at the next occurrence;
+//   - "this" delete: just the restart row;
+//   - "this and future": a row with the new values from that occurrence on.
+// Every row is a self-contained segment with its own rule, and the app shows
+// all of them, so the feed emits each row as its own VEVENT (unique UID).
+// Rules can differ between segments, so a single RRULE with RECURRENCE-ID
+// overrides and EXDATEs can't represent them.
+//
+// Truncating at the first occurrence leaves a segment with no occurrences
+// (COUNT=0, or UNTIL before the start). The app shows nothing for it, but in
+// ICS the DTSTART always counts as an occurrence, so calendar apps would show
+// a deleted or moved occurrence. Drop those rows.
+export function hasOccurrences(e: EventRow): boolean {
+  if (!e.recurrence_freq) return true
+  if (e.recurrence_count != null) return e.recurrence_count > 0
+  if (e.recurrence_until) {
+    return new Date(e.recurrence_until).getTime() >= new Date(e.starts_at).getTime()
+  }
+  return true
+}
+
+export function feedEvents(events: EventRow[]): EventRow[] {
+  return events.filter(hasOccurrences)
 }
