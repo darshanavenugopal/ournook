@@ -11,6 +11,7 @@ import { ArrowLeft, Mail, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
 import { TOP_CURRENCIES, REST_CURRENCIES } from "@/lib/currencies";
 import { InviteMemberDialog } from "@/components/invite-member-dialog";
+import { ExpenseCategoriesSettings } from "@/components/expense-categories-settings";
 
 export const Route = createFileRoute("/_authenticated/app/u/$unitId/settings")({
   component: UnitSettingsPage,
@@ -210,6 +211,9 @@ function UnitSettingsPage() {
             </div>
           </div>
         </section>
+
+        <ExpenseCategoriesSettings unitId={unitId} isOwner={isOwner} />
+
 
         <section>
           <div className="mb-3 flex items-center justify-between">

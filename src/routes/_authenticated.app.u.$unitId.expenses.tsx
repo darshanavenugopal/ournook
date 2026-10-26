@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useExpenseCategories } from "@/lib/expense-categories";
 import { createFileRoute, useParams } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -46,14 +47,7 @@ type Expense = {
   recurrence_count: number | null; recurrence_until: string | null;
 };
 
-const DEFAULT_CATEGORIES = ["Travel", "Grocery", "Dining", "Utilities", "Entertainment", "Other"] as const;
 const UNASSIGNED = "__unassigned__";
-
-function buildCategoryOptions(expenses: { category: string | null }[]): string[] {
-  const set = new Set<string>(DEFAULT_CATEGORIES);
-  for (const e of expenses) if (e.category) set.add(e.category);
-  return Array.from(set).sort((a, b) => a.localeCompare(b));
-}
 
 
 function ExpensesPage() {
@@ -225,7 +219,8 @@ function ExpensesPage() {
     qc.invalidateQueries({ queryKey: ["expenses", unitId] });
   };
 
-  const categoryOptions = useMemo(() => buildCategoryOptions(expenses), [expenses]);
+  const { data: categoryRows = [] } = useExpenseCategories(unitId);
+  const categoryOptions = useMemo(() => categoryRows.map((c) => c.name), [categoryRows]);
 
   const visibleExpenses = useMemo(
     () => expenses.filter((e) => !e.is_template && matchesCategory(e.category) && matchesDateRange(e.expense_date)),

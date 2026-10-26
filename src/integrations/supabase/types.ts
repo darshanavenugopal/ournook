@@ -107,6 +107,35 @@ export type Database = {
         }
         Relationships: []
       }
+      expense_categories: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          unit_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          unit_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          unit_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "expense_categories_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       expense_edit_undos: {
         Row: {
           created_at: string
@@ -579,10 +608,15 @@ export type Database = {
     Functions: {
       accept_invite: { Args: { _invite_id: string }; Returns: undefined }
       accept_invite_by_token: { Args: { _token: string }; Returns: string }
+      add_expense_category: {
+        Args: { _name: string; _unit_id: string }
+        Returns: string
+      }
       add_unit_member: {
         Args: { _role?: string; _unit_id: string; _user_id: string }
         Returns: undefined
       }
+      check_category_name: { Args: { _name: string }; Returns: string }
       convert_list_item_to_task: {
         Args: { _due_at: string; _item_id: string }
         Returns: string
@@ -621,6 +655,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      delete_expense_category: { Args: { _id: string }; Returns: string[] }
       edit_expense_series: {
         Args: {
           _expense_date: string
@@ -662,9 +697,17 @@ export type Database = {
         Returns: string
       }
       regenerate_calendar_feed_token: { Args: never; Returns: string }
+      rename_expense_category: {
+        Args: { _id: string; _merge?: boolean; _name: string }
+        Returns: undefined
+      }
       rename_list: { Args: { _id: string; _title: string }; Returns: undefined }
       restore_event: { Args: { _id: string }; Returns: undefined }
       restore_expense: { Args: { _id: string }; Returns: undefined }
+      restore_expense_category: {
+        Args: { _expense_ids: string[]; _name: string; _unit_id: string }
+        Returns: undefined
+      }
       restore_expenses: { Args: { _ids: string[] }; Returns: undefined }
       restore_list: { Args: { _id: string }; Returns: undefined }
       restore_list_item: { Args: { _id: string }; Returns: undefined }
