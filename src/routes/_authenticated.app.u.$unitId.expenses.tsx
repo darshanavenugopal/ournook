@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useExpenseCategories } from "@/lib/expense-categories";
 import { createFileRoute, useParams } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
