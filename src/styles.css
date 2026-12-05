@@ -142,3 +142,4 @@
     color: var(--color-foreground);
   }
 }
+body { padding-bottom: env(safe-area-inset-bottom); }
